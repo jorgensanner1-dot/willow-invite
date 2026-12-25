@@ -24,8 +24,8 @@ const settings = {
 /** The whole valley: away from the viewer on an upright screen, from left to right on one that is wider than high. */
 function valley() {
   const w = innerWidth, h = innerHeight;
-  if (w > h * 1.15) return { center: [-93.55, 44.74], zoom: clamp(9.15 + Math.log2(w / 839), 8.6, 10.2), pitch: 50, bearing: -40 };
-  return { center: [-93.565, 44.748], zoom: clamp(9.8 + Math.log2(Math.min(w / 412, h / 839)), 8.6, 10.4), pitch: 63, bearing: 57 };
+  if (w > h * 1.15) return { center: [-93.52, 44.765], zoom: clamp(9.02 + Math.log2(w / 839), 8.6, 10.2), pitch: 50, bearing: -38 };
+  return { center: [-93.62, 44.7], zoom: clamp(9.75 + Math.log2(Math.min(w / 412, h / 839)), 8.6, 10.4), pitch: 64, bearing: 54 };
 }
 
 // ---------- start ----------
