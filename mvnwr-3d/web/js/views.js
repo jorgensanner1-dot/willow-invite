@@ -29,10 +29,11 @@ export function makeViews(app) {
   const inUnit = (thing, here) => (thing.unit && thing.unit !== here ? ', ' + unit(thing.unit).name + ' Unit' : '');
   const trailRow = (t, here) => row({ path: ICON.trail, tone: 'path', name: t.name, detail: miles(t.miles) + inUnit(t, here), go: () => app.openTrail(t.id) });
   const spotRow = (p, here) => row({ path: ICON[p.kind], tone: TONE[p.kind], name: p.name, detail: KIND[p.kind] + inUnit(p, here), go: () => app.openPlace(p.id) });
-  const townRow = t => row({ path: ICON.town, tone: 'old', name: t.name, detail: 'Town', go: () => app.openTown(t) });
+  const townRow = t => row({ path: ICON.town, tone: 'old', name: t.name, detail: { city: 'City', township: 'Township' }[t.kind] || 'Community', go: () => app.openTown(t) });
+  const valleyRow = () => row({ path: 'M3 18.5c4 0 3.5-5 7.5-5s3.5-6 10.5-6.5M3 7.5h4M17 18.5h4', name: 'The whole valley', detail: 'from Fort Snelling to Henderson', go: () => app.lookAtValley() });
 
   const GROUPS = [
-    ['Refuge units', () => data.units.map(unitRow)],
+    ['Refuge units', () => [valleyRow(), ...data.units.map(unitRow)]],
     ['Trails', () => [...data.trails].sort((a, b) => a.name.localeCompare(b.name)).map(t => trailRow(t))],
     ['Visitor centers and parking', () => data.places.filter(p => p.kind === 'visitor_center' || p.kind === 'trailhead').map(p => spotRow(p))],
     ['Boat launches', () => data.places.filter(p => p.kind === 'boat_launch').map(p => spotRow(p))],
@@ -57,24 +58,28 @@ export function makeViews(app) {
   }
 
   function placesPage({ search = false } = {}) {
-    let input;
+    let input, kinds, fill;
     let words = '';
     return {
       key: 'places', title: 'Places', level: search ? 'full' : 'half',
-      build() {
-        const list = el('ul', { class: 'rows' });
-        const kinds = el('div', { class: 'kinds', role: 'group', 'aria-label': 'Kinds of places' }, GROUPS.map(([name], i) =>
+      top() {
+        kinds = el('div', { class: 'kinds', role: 'group', 'aria-label': 'Kinds of places' }, GROUPS.map(([name], i) =>
           el('button', { type: 'button', 'aria-pressed': String(i === group), onclick: () => { group = i; input.value = words = ''; fill(); } }, name)));
         input = el('input', { type: 'search', id: 'find', placeholder: 'Name of a unit, trail, town or place', 'aria-label': 'Search', autocomplete: 'off', enterkeyhint: 'search', value: words,
           oninput: () => { words = input.value; fill(); } });
-        const fill = () => {
+        return el('div', { class: 'find' }, input, kinds);
+      },
+      build() {
+        const list = el('ul', { class: 'rows' });
+        fill = () => {
           const rows = words.trim() ? find(words) : GROUPS[group][1]();
           list.replaceChildren(...(rows.length ? rows : [el('li', { class: 'meta' }, 'Nothing on this map has that name')]));
+          if (list.parentElement) list.parentElement.scrollTop = 0;
           kinds.hidden = Boolean(words.trim());
           [...kinds.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === group)));
         };
         fill();
-        return el('div', {}, el('div', { class: 'find' }, input, kinds), list);
+        return list;
       },
       focus: search ? () => input.focus() : undefined,
     };

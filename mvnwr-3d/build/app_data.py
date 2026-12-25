@@ -2,7 +2,7 @@
 
 usage: app_data.py <folder with the .gpkg and .json layers> <facts.json> <folder with the elevation grid> <data folder of the web app>
 """
-import json, math, os, sys, unicodedata
+import json, math, os, re, sys, unicodedata
 import geopandas as gpd
 import numpy as np
 from scipy import ndimage
@@ -222,27 +222,26 @@ if river.coords[0][0] > river.coords[-1][0]:
     river = LineString(river.coords[::-1])
 line = river.simplify(6)
 total = river.length/1609.344
-marks = load("river_miles.json")
-towns = [{"name": p["name"], "at": [round(p["lon"], 5), round(p["lat"], 5)], "rank": p["rank"]} for p in load("places.json")]
-near = {"Henderson": "Henderson", "Belle Plaine": "Belle Plaine", "Jordan": "Jordan", "Carver": "Carver", "Chaska": "Chaska", "Shakopee": "Shakopee", "Savage": "Savage", "Burnsville": "Burnsville", "Bloomington": "Bloomington", "Mendota": "Mendota"}
-town_utm = gpd.GeoSeries(gpd.points_from_xy([t["at"][0] for t in towns], [t["at"][1] for t in towns]), crs=4326).to_crs(26915)
-river_marks = []
-for t, g in zip(towns, town_utm):
-    if t["name"] in near and g.distance(river) < 5200:
-        river_marks.append({"mile": round(river.project(g)/1609.344, 1), "name": t["name"]})
-river_marks.append({"mile": round(total, 1), "name": "Fort Snelling"})
-river_marks.sort(key=lambda m: m["mile"])
-ticks = [m for m in river_marks if m["name"] in ("Henderson", "Belle Plaine", "Shakopee", "Fort Snelling")]
-along = []
-for u in order:                                             # stretches of the river that pass within 500 m of each unit
-    g = units_g[units_g.unit == u].geometry.iloc[0].buffer(500)
-    hit = river.intersection(g)
-    if hit.is_empty:
-        continue
-    d = [river.project(Point(c))/1609.344 for s in getattr(hit, "geoms", [hit]) for c in s.coords]
-    along.append({"unit": slug(u), "from": round(min(d), 1), "to": round(max(d), 1)})
-river_out = {"miles": round(total, 1), "line": pts(lonlat(line)), "marks": river_marks, "ticks": ticks, "along": along}
-print("river", round(total, 1), "miles,", len(river_out["line"]), "points; marks", river_marks)
+towns = [{"name": p["name"], "at": [round(p["lon"], 5), round(p["lat"], 5)], "rank": 4 if p["kind"] == "township" else p["rank"], "kind": p["kind"]} for p in load("places.json")]
+rm = load("river_miles.json")                               # what lies along the river, by distance from its upper end
+
+
+def bridge(n):
+    """MN 41 bridge, Chaska -> Highway 41 bridge; MN 77 Cedar Avenue Bridge -> Cedar Avenue Bridge, Highway 77"""
+    n = n.split(",")[0]
+    m = re.match(r"((?:MN|US|/|\d+| )+) (.*Bridge)$", n)
+    if m:
+        roads = re.findall(r"\d+", m[1])
+        return f"{m[2]}, Highway{'s' if len(roads) > 1 else ''} {' and '.join(roads)}"
+    return re.sub(r"^(MN|US) ", "Highway ", n).replace("Railroad", "railroad")
+
+
+river_marks = [{"mile": round(t["at_mi"], 1), "name": t["name"]} for t in rm["towns"]]+[{"mile": round(total, 1), "name": "Fort Snelling"}]
+ticks = [m for m in river_marks if m["name"] in ("Henderson", "Jordan", "Shakopee", "Fort Snelling")]
+bridges = [{"mile": round(b["at_mi"], 2), "name": bridge(b["name"])} for b in rm["bridges"]]
+along = [{"unit": slug(u["name"].replace(" Unit", "")), "from": round(u["from_mi"], 1), "to": round(u["to_mi"], 1)} for u in rm["units"]]
+river_out = {"miles": round(total, 1), "line": pts(lonlat(line)), "marks": river_marks, "ticks": ticks, "along": along, "bridges": bridges}
+print("river", round(total, 1), "miles,", len(river_out["line"]), "points;", len(river_marks), "towns,", [b["name"] for b in bridges])
 
 # ---------- units ----------
 UPLAND, BIRDS = "upland game (such as pheasants, turkeys and rabbits)", "migratory birds (such as ducks and geese)"
@@ -253,14 +252,18 @@ HUNT = {                                                    # the refuge's table
     "Bow or firearms: deer, bear, upland game, crows and migratory birds.": f"deer, bear, {UPLAND}, crows and {BIRDS} may be hunted with a bow or with a gun.",
     "Firearms with shot shells: waterfowl only. Bow only: deer, bear and upland game.": f"ducks, geese and other waterfowl may be hunted with a gun that fires shot shells. Deer, bear and {UPLAND} may be hunted with a bow only.",
     "Hunting is not allowed here.": "hunting is not allowed.",
+    "No public hunting.": "there is no public hunting.",
     "No public hunting. A few special hunts are reserved for selected groups and are not open to the public.": "there is no public hunting. A few special hunts are held for selected groups.",
 }
 
 
-def hunt_words(area, methods):
+def hunt_words(u, r):
+    area = r.name.replace(u+" Unit, ", "").replace(u+" Unit", "")
     if area == "no-hunting areas":
-        return "", "Some parts of this unit are closed to hunting. The Layers page shows which."
-    s = HUNT[methods]
+        return "", "Some parts of this unit are closed to hunting. The Layers page shows where hunting is allowed."
+    s = HUNT[r.methods]
+    if r.methods == "No public hunting." and r.note:
+        s += " "+r.note
     return area, s if area else s[0].upper()+s[1:]
 
 
@@ -273,7 +276,7 @@ for u in order:
     big = unary_union([p for p in getattr(g, "geoms", [g]) if p.area > .02*g.area])
     see = [s if isinstance(s, str) else s.get("name") or s.get("t") for s in f.get("see", [])]
     wide = [isinstance(s, dict) and bool(s.get("refuge-wide")) for s in f.get("see", [])]
-    hunt = [] if hunting is None else [dict(zip(("area", "text"), hunt_words(r.name.replace(u+" Unit, ", "").replace(u+" Unit", ""), r.methods)), open=r.access) for r in hunting[hunting.unit == u].drop(columns="geometry").itertuples(index=False)]
+    hunt = [] if hunting is None else [dict(zip(("area", "text"), hunt_words(u, r)), open=r.access) for r in hunting[hunting.unit == u].drop(columns="geometry").itertuples(index=False)]
     a = next((x for x in along if x["unit"] == slug(u)), None)
     lab = lonlat(labels_g.loc[u].geometry)
     units.append({k: v for k, v in {
@@ -336,7 +339,7 @@ flood = {"top": 24, "first": 17, "marks": [
     "caution": "The same rise is drawn everywhere, and levees, bridges and culverts are left out. A real flood differs from place to place. This is not a forecast. Gauge heights: National Weather Service, Savage."}
 ref = facts.get("refuge", {})
 app = {"refuge": {"text": ref.get("summary", ""), "hours": ref.get("hours"), "fees": ref.get("fees"), "rules": ref.get("rules", []), "phone": ref.get("phone"), "url": ref.get("url", "https://www.fws.gov/refuge/minnesota-valley"), "src": ref.get("src", [])},
-       "units": units, "trails": trails, "places": places, "towns": [{k: t[k] for k in ("name", "at")} for t in towns], "river": river_out, "flood": flood,
+       "units": units, "trails": trails, "places": places, "towns": [{k: t[k] for k in ("name", "kind", "at")} for t in towns], "river": river_out, "flood": flood,
        "about": json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "about.json"))), "sources": sources}
 app["credits"] = app["about"].pop("credits")
 app["about"] = app["about"]["text"]

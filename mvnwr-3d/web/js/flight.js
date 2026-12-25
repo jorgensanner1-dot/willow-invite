@@ -94,6 +94,7 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
     }
     if (d >= path.length - 1) d = 0;
     playing = true;
+    app.keepLit(true);
     button();
     map.setCenterClampedToGround(false);
     draw(0, 900);
@@ -105,6 +106,7 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
   }
 
   function pause() {
+    if (playing) app.keepLit(false);
     playing = false;
     cancelAnimationFrame(frame);
     button();

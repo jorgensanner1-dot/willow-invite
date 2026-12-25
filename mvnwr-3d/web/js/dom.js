@@ -37,7 +37,8 @@ export const icon = path => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 't
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const number = (v, digits = 0) => v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-export const wide = () => matchMedia('(min-width: 760px)').matches;
+/** Room for a sheet beside the map: a large screen, or a phone held sideways. The same rule is in style.css. */
+export const wide = () => matchMedia('(min-width: 760px), (min-width: 560px) and (max-height: 480px)').matches;
 
 /** Miles written the way a trail sign does: 0.4 miles, 5.4 miles. */
 export const miles = v => number(v, v < 10 ? 1 : 0) + (Math.abs(v - 1) < 0.05 ? ' mile' : ' miles');

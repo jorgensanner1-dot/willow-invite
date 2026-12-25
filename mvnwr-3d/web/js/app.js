@@ -12,7 +12,6 @@ import { circle, inside, metres } from './geo.js';
 import { COVER_RIVER } from './cover-river.js';
 
 const IN_ANDROID_APP = /MVNWRApp\//.test(navigator.userAgent);
-const HOME = { center: [-93.565, 44.748], zoom: 9.8, pitch: 63, bearing: 57 };
 const AREA = [[-94.09, 44.52, -93.0, 44.925], [-93.32, 44.9, -93.02, 45.11]];      // the middle of the screen stays inside these
 const NEAREST = 17.2, FARTHEST = 8.2, STEEPEST = 78;
 
@@ -21,6 +20,13 @@ const settings = {
   ground: 'map', rise: 2.5,
   show: { units: true, approved: false, hunting: false, trails: true, places: true, parks: true, roads: true, names: true },
 };
+
+/** The whole valley: away from the viewer on an upright screen, from left to right on one that is wider than high. */
+function valley() {
+  const w = innerWidth, h = innerHeight;
+  if (w > h * 1.15) return { center: [-93.55, 44.74], zoom: clamp(9.15 + Math.log2(w / 839), 8.6, 10.2), pitch: 50, bearing: -40 };
+  return { center: [-93.565, 44.748], zoom: clamp(9.8 + Math.log2(Math.min(w / 412, h / 839)), 8.6, 10.4), pitch: 63, bearing: 57 };
+}
 
 // ---------- start ----------
 
@@ -40,7 +46,7 @@ async function start(kept) {
   if (!document.createElement('canvas').getContext('webgl2')) return withoutMap();
 
   await startTiles();
-  const first = view || HOME;
+  const home = valley(), first = view || home;
   const [lon, lat] = first.center, z = Math.floor(first.zoom), r = 0.42 * 2 ** (9.75 - Math.min(12, first.zoom));
   const box = [lon - r, lat - r * 0.7, lon + r, lat + r * 0.7];
   const names = [...packsFor(['dem'], [z - 3, z - 2, z - 1, z], box), ...packsFor(['rem', 'vec', settings.ground === 'aerial' ? 'aerial' : 'relief'], [z - 1, z, z + 1], box)];
@@ -58,7 +64,7 @@ async function start(kept) {
   map = new View({
     container: 'map',
     style: makeStyle({ labels, river: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: data.river.line.map(p => [p[0], p[1]]) } } }),
-    ...(view || { ...HOME, zoom: 9.1, pitch: 40, bearing: 20 }),
+    ...(view || { ...home, zoom: home.zoom - 0.7, pitch: 40, bearing: home.bearing - 37 }),
     minZoom: FARTHEST, maxZoom: NEAREST, maxPitch: STEEPEST,
     pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
     maxTileCacheSize: 36, fadeDuration: 180, attributionControl: false, renderWorldCopies: false,
@@ -70,7 +76,8 @@ async function start(kept) {
     console.error(e.error || e);
   });
   map.on('style.load', () => addSigns(map));
-  if (location.hash === "#test") window.__map = map;
+  map.on('webglcontextlost', () => { lost = true; explainLoss(); });
+  map.on('webglcontextrestored', () => { lost = false; rebuildGround(); });
   await new Promise(ok => {
     map.once('idle', ok);
     setTimeout(ok, 7000);
@@ -79,8 +86,25 @@ async function start(kept) {
   applyAll();
   $('cover').classList.add('gone');
   setTimeout(() => $('cover').remove(), 900);
-  if (!view && !still()) map.easeTo({ ...HOME, duration: 3600, easing: t => 1 - (1 - t) ** 3, essential: false });
-  else if (!view) map.jumpTo(HOME);
+  if (!view && !still()) map.easeTo({ ...home, duration: 3600, easing: t => 1 - (1 - t) ** 3, essential: false });
+  else if (!view) map.jumpTo(home);
+}
+
+// Android takes graphics memory away from pages in the background and normally gives it back when the page is in front again.
+let lost = false;
+function explainLoss() {
+  setTimeout(() => {
+    if (lost && !document.hidden) note('The phone has stopped drawing the map. Close the map and open it again', 12000);
+  }, 6000);
+}
+/** The map draws itself again afterwards, except for the ground. */
+function rebuildGround() {
+  try {
+    map.setTerrain(null);
+    map.setTerrain({ source: 'dem', exaggeration: settings.rise });
+  } catch {                                                                         // the map style is still being read
+    map.once('style.load', rebuildGround);
+  }
 }
 
 function keepInside(at, zoom) {
@@ -99,14 +123,17 @@ const app = {
   get data() { return data; },
 
   padding() {
-    const c = covered(), panel = !$('player').hidden ? $('player').offsetHeight : !$('water').hidden ? $('water').offsetHeight : 0;
-    return { top: 60, right: 0, bottom: wide() ? 0 : Math.max(c.bottom, panel), left: c.left };
+    const c = covered(), panel = [$('player'), $('water')].find(n => !n.hidden);
+    if (!wide()) return { top: 60, right: 0, bottom: Math.max(c.bottom, panel ? panel.offsetHeight : 0), left: 0 };
+    const beside = panel && innerHeight <= 480 ? panel.offsetLeft + panel.offsetWidth : 0;       // on a phone held sideways the panel stands at the left
+    return { top: 0, right: 0, bottom: 0, left: Math.max(c.left, beside) };
   },
 
   /** Hide or show the buttons that would lie under an open panel. */
   arrange() {
     const panel = !$('player').hidden || !$('water').hidden;
-    $('dock').hidden = panel || (sheetOpen() && !wide());
+    $('dock').hidden = panel || (sheetOpen() && !(wide() && innerWidth > 1000));
+    document.body.classList.toggle('beside', sheetOpen() && wide());
     $('here').hidden = panel || sheetOpen() || !$('here').textContent;
     $('search-open').hidden = !$('player').hidden || (sheetOpen() && wide());
     document.querySelector('.tools').hidden = !$('player').hidden;
@@ -154,6 +181,10 @@ const app = {
     go({ center: t.at, zoom: 12.6, pitch: 60, bearing: map.getBearing() });
   },
 
+  lookAtValley() {
+    close();
+    go(valley());
+  },
   lookAtUnit(u) {
     app.pick({ type: 'Feature', properties: { kind: 'unit' }, geometry: outline(shapeOf(u.id)) });
     go(frame(u.frame, 58));
@@ -176,6 +207,10 @@ const app = {
     map.setLayoutProperty('unit-names', 'visibility', settings.show.units && !trail ? 'visible' : 'none');
   },
 
+  /** In the Android app the screen stays on while the map moves by itself. */
+  keepLit(on) {
+    if (IN_ANDROID_APP) fetch('/shell?awake=' + (on ? 1 : 0)).catch(() => {});
+  },
   lookAround() {
     if (!wide()) setLevel('low');
     turn();
@@ -192,8 +227,9 @@ const app = {
         const mile = d / all * r.miles;
         const here = r.along.filter(a => mile >= a.from && mile <= a.to).map(a => views.unit(a.unit).name);
         const town = r.marks.reduce((best, m) => (Math.abs(m.mile - mile) < Math.abs(best.mile - mile) ? m : best));
+        const bridge = r.bridges.reduce((best, b) => (Math.abs(b.mile - mile) < Math.abs(best.mile - mile) ? b : best));
         return { title: here.length ? here.slice(0, 2).join(' and ') + (here.length > 1 ? ' Units' : ' Unit') : Math.abs(town.mile - mile) < 2.5 ? 'Near ' + town.name : 'Along the Minnesota River',
-          words: 'Mile ' + number(mile, 0) + ' of ' + number(r.miles, 0) + ' from Henderson to Fort Snelling' };
+          words: 'Mile ' + number(mile, 0) + ' of ' + number(r.miles, 0) + (Math.abs(bridge.mile - mile) < 0.5 ? ', ' + bridge.name : ' from Henderson to Fort Snelling') };
       },
       end: 'Here the Minnesota River joins the Mississippi',
     });
@@ -373,6 +409,7 @@ function connect() {
   const whereSoon = () => { if (!timer) timer = setTimeout(() => { timer = 0; where(); }, 260); };
   map.on('move', whereSoon);
   map.on('moveend', () => { whereSoon(); if (!flying()) remember(); });
+  map.on('idle', whereSoon);
   where();
 
   map.on('click', tap);
@@ -382,7 +419,10 @@ function connect() {
     button('locate', locate);
   }
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(snapshot);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseFlight(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseFlight();
+    else if (lost) explainLoss();
+  });
 }
 
 function where() {
@@ -399,7 +439,7 @@ function where() {
   }
   if (map.getZoom() < 11) name = '';                                               // from far away one point says little
   const h = name ? map.queryTerrainElevation(p) : null;
-  const feet = h === null ? '' : number(Math.round(h / settings.rise / 0.3048 / 5) * 5) + ' ft above sea level';
+  const feet = h === null || h < 200 ? '' : number(Math.round(h / settings.rise / 0.3048 / 5) * 5) + ' ft above sea level';
   $('here').replaceChildren(name ? el('b', {}, name) : '', name && feet ? el('br') : '', feet);
   app.arrange();
 }

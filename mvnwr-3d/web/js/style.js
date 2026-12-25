@@ -92,7 +92,7 @@ export function makeStyle(data) {
         'line-color': ['match', ['get', 'k'], 'state_park', C.stateLine, 'sna', C.stateLine, 'wma', C.wmaLine, 'tribal', C.tribal, C.regionalLine],
         'line-width': linear(10, 0.6, 14, 1.4) } }),
       vec('approved-line', 'approved', { type: 'line', minzoom: 9, layout: { visibility: 'none' }, paint: { 'line-color': C.approved, 'line-width': linear(9, 1, 14, 2), 'line-dasharray': [3, 2.2] } }),
-      vec('units-line', 'units', { type: 'line', layout: { 'line-join': 'round' }, paint: { 'line-color': C.refugeLine, 'line-width': linear(8, 0.6, 11, 1.1, 14, 2) } }),
+      vec('units-line', 'unit-edge', { type: 'line', layout: { 'line-join': 'round' }, paint: { 'line-color': C.refugeLine, 'line-width': linear(8, 0.6, 11, 1.1, 14, 2) } }),
 
       vec('hunting-line', 'hunting', { type: 'line', layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-color': '#7E4518', 'line-width': linear(9, 0.8, 14, 2) } }),
 
@@ -140,20 +140,21 @@ export function makeStyle(data) {
         'icon-rotation-alignment': 'viewport', 'text-rotation-alignment': 'viewport', 'text-field': ['get', 'f'], 'text-font': SANS_BOLD, 'text-size': 11.5, 'text-padding': 12,
         'symbol-sort-key': ['match', ['get', 's'], 'I', 0, 'US', 1, 'MN', 2, 3] }, paint: { 'text-color': ['match', ['get', 's'], 'I', '#FFFFFF', C.ink] } }),
 
-      point('water-names', 'water', 10.2, { 'text-font': SERIF_ITALIC, 'text-size': linear(10, 13, 15, 18), 'text-max-width': 7 }, text(C.waterText)),
-      point('park-names', 'park', 10.6, { 'text-font': SERIF_ITALIC, 'text-size': linear(10, 12.5, 15, 16.5), 'text-max-width': 8 }, text(C.parkText)),
+      point('water-names', 'water', 10.2, { 'text-font': SERIF_ITALIC, 'text-size': linear(10, 13, 15, 18), 'text-max-width': 7 }, text(C.waterText), undefined, large(820, 900)),
+      point('park-names', 'park', 10.6, { 'text-font': SERIF_ITALIC, 'text-size': linear(10, 12.5, 15, 16.5), 'text-max-width': 8 }, text(C.parkText), undefined, large(700, 850)),
       point('counties-names', 'county', 8, { 'text-font': SANS, 'text-size': 12, 'text-letter-spacing': 0.12 }, { ...text(C.county), 'text-color': '#7D705C' }, 11.5),
       point('cities', 'city', 7, {
         'text-font': ['match', ['get', 'r'], 1, ['literal', SANS_BOLD], ['literal', SANS]], 'text-size': linear(8, ['match', ['get', 'r'], 1, 14, 2, 12, 11], 13, ['match', ['get', 'r'], 1, 21, 2, 17.5, 15]),
-        'text-max-width': 8 }, text(C.city), 15.5),
+        'text-max-width': 8 }, text(C.city), 15.5, ['!=', ['get', 'r'], 4]),
+      point('townships', 'city', 11, { 'text-font': SANS, 'text-size': linear(11, 11.5, 14, 14), 'text-max-width': 8 }, { ...text('#8A7D68'), 'text-halo-width': 1.2 }, 14.5, ['==', ['get', 'r'], 4]),
       point('places-small', 'place', 14, {                                             // restrooms and information boards stand behind the other signs
         'icon-image': ['concat', 'pin-', ['get', 'icon']], 'icon-anchor': 'bottom', 'icon-size': 0.86, 'icon-padding': 1,
         'text-font': SANS, 'text-size': 12.5, 'text-anchor': 'bottom', 'text-offset': [0, -2.5], 'text-optional': true, 'text-max-width': 8 }, text(C.inkSoft), undefined, is('icon', 'restroom', 'kiosk')),
       point('landmarks', 'landmark', 10.8, {
-        'icon-image': ['concat', 'pin-', ['get', 'icon']], 'icon-anchor': 'bottom', 'icon-size': linear(10, 0.8, 14, 1), 'icon-padding': 1, 'icon-allow-overlap': ['step', ['zoom'], false, 13.5, true],
+        'icon-image': ['concat', 'pin-', ['get', 'icon']], 'icon-anchor': 'bottom', 'icon-size': linear(10, 0.8, 14, 1), 'icon-padding': 1, 'icon-allow-overlap': ['step', ['zoom'], false, 14.2, true],
         'text-font': SANS, 'text-size': linear(11, 12, 15, 14), 'text-anchor': 'bottom', 'text-offset': [0, -2.55], 'text-optional': true, 'text-max-width': 8 }, text(C.landmark)),
       point('places', 'place', 10.4, {
-        'icon-image': ['concat', 'pin-', ['get', 'icon']], 'icon-anchor': 'bottom', 'icon-size': linear(10, 0.8, 14, 1), 'icon-padding': 1, 'icon-allow-overlap': ['step', ['zoom'], false, 13, true],
+        'icon-image': ['concat', 'pin-', ['get', 'icon']], 'icon-anchor': 'bottom', 'icon-size': linear(10, 0.8, 14, 1), 'icon-padding': 1, 'icon-allow-overlap': ['step', ['zoom'], false, 14, true],
         'text-font': SANS_BOLD, 'text-size': linear(11, 12, 15, 14), 'text-anchor': 'bottom', 'text-offset': [0, -2.55], 'text-optional': true, 'text-max-width': 8 }, text(C.trailRefuge), undefined,
       ['!', is('icon', 'restroom', 'kiosk')]),
       point('unit-names', 'unit', 8.4, {
@@ -166,6 +167,9 @@ export function makeStyle(data) {
     ],
   };
 }
+
+/** The size of a lake or park decides from which zoom on its name is shown; a higher rank means a smaller area. */
+const large = (far, middle) => ['<', ['get', 'rank'], ['step', ['zoom'], far, 11, middle, 12, 2000]];
 
 function point(id, kind, minzoom, layout, paint, maxzoom, more) {
   const mine = ['==', ['get', 'kind'], kind];

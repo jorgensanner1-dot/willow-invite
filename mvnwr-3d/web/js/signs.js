@@ -30,6 +30,7 @@ const PIN = {
 export function addSigns(map) {
   const k = Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio || 1)));
   const draw = (id, w, h, paint, options) => {
+    if (map.hasImage(id)) return;
     const c = document.createElement('canvas');
     c.width = w * k;
     c.height = h * k;

@@ -1,7 +1,7 @@
 // The sheet that slides up from the bottom (on a wide screen it stands at the left).
 import { $, clamp, wide } from './dom.js';
 
-const box = $('sheet'), head = box.querySelector('.sheet-head'), title = $('sheet-title'), body = $('sheet-body'), back = $('sheet-back');
+const box = $('sheet'), head = box.querySelector('.sheet-head'), title = $('sheet-title'), body = $('sheet-body'), above = $('sheet-top'), back = $('sheet-back');
 let pages = [];                                   // what "back" returns to
 let level = 'half', onChange = () => {}, returnTo = null;
 
@@ -12,7 +12,7 @@ export const whenSheetChanges = f => { onChange = f; };
 /** How much of the map the sheet covers, in pixels. */
 export function covered() {
   if (box.hidden) return { bottom: 62, left: 0 };
-  if (wide()) return { bottom: 0, left: 402 };
+  if (wide()) return { bottom: 0, left: box.offsetLeft + box.offsetWidth };
   return { bottom: Math.min(visible(), innerHeight * 0.62), left: 0 };
 }
 
@@ -20,11 +20,14 @@ const full = () => box.offsetHeight;
 const visible = () => (level === 'full' ? full() : level === 'low' ? Math.min(210, innerHeight * 0.36) : Math.round(innerHeight * 0.5));
 
 function place() {
-  box.style.setProperty('--drop', wide() ? '0px' : Math.max(0, full() - visible()) + 'px');
+  const below = wide() ? 0 : Math.max(0, full() - visible());
+  box.style.setProperty('--drop', below + 'px');
+  body.style.setProperty('--below', below + 'px');  // room at the end of the text for the part of the sheet that is below the screen
 }
 
 /**
- * Show a page in the sheet. `page` has: title, build() that returns the content, and maybe key, level, onLeave.
+ * Show a page in the sheet. `page` has: title, build() that returns the content, and maybe key, level, onLeave,
+ * and top() for what stays in place above the scrolling content.
  * With `fresh` the list of earlier pages is forgotten.
  */
 export function show(page, { fresh = false } = {}) {
@@ -42,6 +45,7 @@ export function show(page, { fresh = false } = {}) {
 
 function render(page, to) {
   title.textContent = page.title;
+  above.replaceChildren(...(page.top ? [page.top()] : []));
   body.replaceChildren(page.build());
   back.hidden = pages.length < 2;
   const opening = box.hidden;

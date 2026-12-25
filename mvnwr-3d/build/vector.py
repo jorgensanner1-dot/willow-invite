@@ -17,6 +17,15 @@ def read(name, **kw):
     return gpd.read_file(p, **kw).to_crs(4326) if os.path.exists(p) else None
 
 
+def apart(a, b, metres=25):
+    """Lines a without the stretches that run along lines b, so that a trail in both layers is drawn once."""
+    near = b.to_crs(26915).union_all().buffer(metres)
+    g = a.to_crs(26915)
+    g["geometry"] = g.geometry.difference(near)
+    g = g[~g.geometry.is_empty].explode(index_parts=False)
+    return g[g.length > 60].to_crs(4326)
+
+
 def slug(s):
     return "-".join("".join(c.lower() if c.isalnum() else " " for c in s.replace("'", "").replace("’", "")).split())
 
@@ -41,11 +50,14 @@ add("water", read("water"), {"k": "kind", "n": "name"}, lambda r: 6 if r.kind ==
 add("marsh", read("marsh"), {}, 11)
 add("streams", read("streams"), {"n": "name", "r": "rank"}, lambda r: 9 if r["rank"] == 1 else 11 if r["rank"] == 2 else 12)
 add("parks", read("parks"), {"k": "kind", "n": "name"}, 7)
-add("units", read("units", layer="parcels"), {"u": lambda r: slug(r.unit), "s": "status"}, 6)
+add("units", read("units", layer="status"), {"u": lambda r: slug(r.unit), "s": "status"}, 6)
+add("unit-edge", read("units", layer="units"), {"u": lambda r: slug(r.unit)}, 6)
 add("approved", read("approved"), {}, 8)
-add("trails", read("trails_fws"), {"k": lambda r: "fws", "n": "label", "i": lambda r: slug(r["name"]), "p": lambda r: 1 if r.private else None}, 8)
+fws = read("trails_fws")
+add("trails", fws, {"k": lambda r: "fws", "n": "label", "i": lambda r: slug(r["name"]), "p": lambda r: 1 if r.private else None}, 8)
 add("hunting", read("hunting"), {"a": "access"}, 8)
-add("trails", read("trails_other"), {"k": "kind", "n": "name", "i": lambda r: slug(r["name"])}, 9)
+add("trails", apart(read("trails_other"), fws), {"k": "kind", "n": "name", "i": lambda r: slug(r["name"])}, 9)
+add("trails", read("trail_traced"), {"k": lambda r: "state", "n": lambda r: "Minnesota Valley State Trail"}, 9)       # paved stretch that the official layers still lack, traced from the 2025 state photo
 add("roads", read("roads"), {"c": "cls", "n": "name", "s": "shield", "f": "ref"}, lambda r: road_zoom.get(r.cls, 13))
 add("rails", read("rails"), {}, 10)
 add("runways", read("runways"), {}, 10)
