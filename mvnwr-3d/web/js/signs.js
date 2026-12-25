@@ -15,6 +15,7 @@ export const ICON = {
   picnic: 'M4 9h16M6.5 9 4 19.5M17.5 9 20 19.5M3 14h18',
   park: 'M12 21v-6M12 3.5 6.5 10h2.8L5 15h14l-4.3-5h2.8z',
   nature: 'M5.5 18.5C5 9 10.5 4.5 19.5 4.5c.4 9.5-4.5 14.5-14 14zM5.5 18.5 13.5 10.5',
+  natural: 'M3 19 9.3 7.5l4.2 7 2.4-3.6L21 19z',
   landmark: 'M12 4l2.3 5.1 5.5.6-4.1 3.7 1.2 5.5L12 16.1l-4.9 2.8 1.2-5.5L4.2 9.7l5.5-.6z',
   town: 'M4 20V9.5l5-3.5 5 3.5V20M14 20v-7.5h6V20M7.5 12h3M7.5 15.5h3M3 20h18',
   unit: 'M4 6.5 9.5 4l5 2.5L20 4v13.5L14.5 20l-5-2.5L4 20zM9.5 4v13.5M14.5 6.5V20',
@@ -24,7 +25,7 @@ export const ICON = {
 
 const PIN = {
   visitor_center: '#7A3E2C', trailhead: '#4D6B3C', boat_launch: '#3F6676', overlook: '#4D6B3C', fishing: '#3F6676', historic: '#5A3F33',
-  restroom: '#5E554A', kiosk: '#4D6B3C', picnic: '#4D6B3C', park: '#56663F', nature: '#56663F', landmark: '#5A3F33',
+  restroom: '#5E554A', kiosk: '#4D6B3C', picnic: '#4D6B3C', park: '#56663F', nature: '#56663F', natural: '#56663F', landmark: '#5A3F33',
 };
 
 export function addSigns(map) {

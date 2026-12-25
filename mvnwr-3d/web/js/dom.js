@@ -40,8 +40,11 @@ export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 /** Room for a sheet beside the map: a large screen, or a phone held sideways. The same rule is in style.css. */
 export const wide = () => matchMedia('(min-width: 760px), (min-width: 560px) and (max-height: 480px)').matches;
 
-/** Miles written the way a trail sign does: 0.4 miles, 5.4 miles. */
-export const miles = v => number(v, v < 10 ? 1 : 0) + (Math.abs(v - 1) < 0.05 ? ' mile' : ' miles');
+/** Miles written the way a trail sign does: 0.4 miles, 1 mile, 5.4 miles. */
+export const miles = v => {
+  const n = v < 10 ? Math.round(v * 10) / 10 : Math.round(v);
+  return number(n, Number.isInteger(n) ? 0 : 1) + (n === 1 ? ' mile' : ' miles');
+};
 
 /** Small marks with words under a slider; the first and last stay inside the edges. */
 export const ticks = list => el('div', { class: 'ticks', 'aria-hidden': 'true' },

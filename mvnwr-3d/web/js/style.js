@@ -27,7 +27,7 @@ export const GROUP = {
   hunting: ['hunting-fill', 'hunting-line'],
   parks: ['parks-fill', 'parks-line', 'park-names'],
   roads: ['runways', 'roads-local', 'roads-minor', 'rails', 'ramps-case', 'roads-case', 'ramps', 'roads', 'road-names', 'shields'],
-  names: ['cities', 'counties-names', 'water-names', 'stream-names'],
+  names: ['cities', 'townships', 'counties-names', 'water-names', 'stream-names'],
   places: ['places-small', 'landmarks', 'places'],
 };
 
