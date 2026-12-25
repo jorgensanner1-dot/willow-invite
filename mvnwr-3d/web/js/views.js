@@ -136,10 +136,10 @@ export function makeViews(app) {
 
   function hunting(u) {
     const parts = u.hunt.map(h => (h.area ? h.area.charAt(0).toUpperCase() + h.area.slice(1) + ': ' + h.text : h.text));
-    const open = u.hunt.some(h => h.open === 'open');
     return [parts.length > 1 ? lines(parts) : el('p', {}, parts[0]),
-      open ? el('p', { style: 'margin-top:8px' }, 'In the hunting seasons wear something in blaze orange or bright pink, stay on the trails and keep dogs on a leash.') : null,
-      el('p', { class: 'meta', style: 'margin-top:8px' }, 'From the refuge hunting map for the 2026 to 2027 season. The Layers page can show these areas on the map.')];
+      u.hunt.some(h => h.open === 'open') ? el('p', { style: 'margin-top:8px' }, 'In the hunting seasons wear something in blaze orange or bright pink, stay on the trails and keep dogs on a leash.') : null,
+      u.hunt.some(h => h.open !== 'closed') ? el('div', { class: 'actions' }, action('Show these areas on the map', ICON.unit, () => app.lookAtHunting(u))) : null,
+      el('p', { class: 'meta', style: 'margin-top:8px' }, 'From the ', el('a', { href: data.refuge.hunting, target: '_blank', rel: 'noopener' }, 'refuge brochure for hunting and fishing in 2026 and 2027'), '. If a sign on the land says something else, follow the sign.')];
   }
 
   function landShare(u) {
@@ -210,7 +210,7 @@ export function makeViews(app) {
       const by = { ArrowRight: 0.02, ArrowLeft: -0.02 }[e.key];
       if (by) { e.preventDefault(); show(at + by); }
     });
-    const short = t.drawn - long > 0.15 ? el('p', { class: 'meta' }, 'This is the longest way through, ' + miles(long) + '. Side paths are left out') : null;
+    const short = t.drawn - long > 0.15 ? el('p', { class: 'meta' }, 'This is the longest way through, ' + miles(long) + (t.beyond ? ', with the part on private and city land' : '') + '. Side paths are left out') : null;
     return el('div', { class: 'profile' }, read, drawing, short);
   }
 

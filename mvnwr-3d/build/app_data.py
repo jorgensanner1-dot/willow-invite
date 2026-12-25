@@ -234,12 +234,16 @@ for name, g in T.groupby("name", sort=False):
     r = g.sort_values("private").iloc[0]
     fact = f_trail[r.number]
     way = main_way(merged, starts)
+    begin = START.get(r.number) or start_places(r.trailhead) or None
+    if begin and not way.is_ring:                           # begin the walk at the end where the card says that the trail starts
+        a, b = (min(math.dist(way.coords[k], starts[i]) for i, p in enumerate(lots) if p["id"] in begin) for k in (0, -1))
+        way = way.reverse() if a > b+60 else way
     unit = next((u for u in g.unit if u), "")
     dogs = "Call 952-854-5900 before you bring a dog, because part of the trail crosses a state natural area" if r.number == "T100" else r.dogs
     t = {"id": slug(name), "name": r.label, "unit": slug(unit) if unit else None, "miles": fact.get("miles_official") or round(float(r.miles), 2), "drawn": round(float(r.miles), 2),
          "length": length(fact.get("miles_official"), fact.get("length_note")) or None, "surface": fact.get("surface") or r.surface or None,
          "uses": [{"Hiking": "walking", "Biking": "bicycles", "Horseback riding": "horses", "Cross-country skiing": "cross-country skiing", "Snowshoeing": "snowshoes", "Snowmobiling": "snowmobiles"}[x] for x in fact["uses"]],
-         "level": (r.difficulty or "").lower() or None, "route": (r.route or "").lower() or None, "dogs": dogs or None, "manager": r.manager or None, "start": r.trailhead or None, "startAt": START.get(r.number) or start_places(r.trailhead) or None,
+         "level": (r.difficulty or "").lower() or None, "route": (r.route or "").lower() or None, "dogs": dogs or None, "manager": r.manager or None, "start": r.trailhead or None, "startAt": begin, "beyond": bool(g.private.any()) or None,
          "text": fact["summary"], "note": " ".join(filter(None, [said(r.number, "good_to_know", fact.get("good_to_know")), MORE.get(r.number)])) or None, "src": fact["src"]}
     simple = [s.simplify(1.5) for s in getattr(merged, "geoms", [merged])]
     t["lines"] = [pts(lonlat(s)) for s in simple]
@@ -352,7 +356,7 @@ HUNT = {                                                    # the refuge's table
 def hunt_words(u, r):
     area = r.name.replace(u+" Unit, ", "").replace(u+" Unit", "")
     if area == "no-hunting areas":
-        return "", "Some parts of this unit are closed to hunting. The Layers page shows where hunting is allowed."
+        return "", "Some parts of this unit are closed to hunting."
     s = HUNT[r.methods]
     if r.methods == "No public hunting." and r.note:
         s += " "+r.note
@@ -452,7 +456,7 @@ for n in ref["notices"]:
 notices.sort(key=lambda n: "closed" not in n["text"])       # what is closed comes first
 for c in set(CHANGE)-used:
     print("   WORDING not used:", c)
-app = {"refuge": {"text": ref["summary"], "hours": ref["hours"], "fees": ref["fees"], "rules": [[r["topic"], r["text"]] for r in ref["rules"]], "phone": ref["phone"], "url": ref["url"], "src": ref["src"]},
+app = {"refuge": {"text": ref["summary"], "hours": ref["hours"], "fees": ref["fees"], "rules": [[r["topic"], r["text"]] for r in ref["rules"]], "phone": ref["phone"], "url": ref["url"], "hunting": next(s["url"] for s in sources.values() if s["title"].startswith("Hunting and fishing brochure")), "src": ref["src"]},
        "notices": notices, "units": units, "trails": trails, "places": places, "towns": [{k: t[k] for k in ("name", "kind", "at")} for t in towns], "river": river_out, "flood": flood,
        "about": json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "about.json"))), "sources": sources}
 app["credits"] = app["about"].pop("credits")

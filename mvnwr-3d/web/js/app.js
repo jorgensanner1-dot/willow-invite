@@ -134,6 +134,7 @@ const app = {
     const panel = !$('player').hidden || !$('water').hidden;
     $('dock').hidden = panel || (sheetOpen() && !(wide() && innerWidth > 1000));
     document.body.classList.toggle('beside', sheetOpen() && wide());
+    $('note').style.bottom = !sheetOpen() ? '' : !wide() ? covered().bottom + 12 + 'px' : $('dock').hidden ? 'calc(var(--bottom) + 16px)' : '';      // messages stand above the sheet
     $('here').hidden = panel || sheetOpen() || !$('here').textContent;
     $('search-open').hidden = !$('player').hidden || (sheetOpen() && wide());
     document.querySelector('.tools').hidden = !$('player').hidden;
@@ -188,6 +189,12 @@ const app = {
   lookAtUnit(u) {
     app.pick({ type: 'Feature', properties: { kind: 'unit' }, geometry: outline(shapeOf(u.id)) });
     go(frame(u.frame, 58));
+  },
+  lookAtHunting(u) {
+    app.setShown('hunting', true);
+    if (!wide()) setLevel('low');
+    app.lookAtUnit(u);
+    note('Hunting is open to the public in the orange areas. Pale yellow is for special hunts only. The Layers page hides these colors again', 9000);
   },
   lookAtTrail(t) {
     app.pick(trailLines(t));
