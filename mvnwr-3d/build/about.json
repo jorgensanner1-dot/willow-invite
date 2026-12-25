@@ -6,13 +6,14 @@
     "The aerial photos were taken in summer 2025. Colors of photos from different days were evened out."
   ],
   "credits": [
-    "Refuge land, trails and visitor places: U.S. Fish and Wildlife Service",
+    "Refuge land, trails, hunting areas and visitor places: U.S. Fish and Wildlife Service; the paved trail west of Highway 77 was drawn from the 2025 aerial photos",
     "Ground heights: U.S. Geological Survey, 3D Elevation Program",
     "Aerial photos: U.S. Department of Agriculture, Farm Service Agency, 2025, through the Minnesota Geospatial Information Office; outside the mapped area, U.S. Geological Survey",
     "Lakes, rivers and wetlands: Minnesota Department of Natural Resources; U.S. Geological Survey, National Hydrography Dataset; U.S. Census Bureau",
     "State parks, state trails, wildlife management areas and natural areas: Minnesota Department of Natural Resources",
     "Regional parks and trails: Metropolitan Council",
-    "Roads, railroads and county lines: U.S. Census Bureau, TIGER/Line 2025",
+    "Roads and railroads: U.S. Census Bureau, TIGER/Line 2025; Minnesota Department of Transportation; the counties, through the Minnesota Geospatial Information Office",
+    "Airport runways: Minnesota Department of Transportation. County lines: U.S. Census Bureau",
     "River gauge heights: National Weather Service",
     "Map drawing software: MapLibre GL JS; letters: EB Garamond and Source Sans 3"
   ]
