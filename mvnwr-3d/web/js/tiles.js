@@ -1,0 +1,104 @@
+// Connects the 3D map to the worker that serves the map tiles.
+import { addProtocol } from '../vendor/maplibre-gl.mjs';
+
+const BASE = new URL('../data/', import.meta.url).href;
+const waiting = new Map();
+let worker, nextId = 1, index = null, onBytes = null, preloading = null;
+
+/** Start the worker and tell it which tile is in which pack. */
+export async function startTiles() {
+  const r = await fetch(BASE + 'tiles.json');
+  if (!r.ok) throw new Error('The list of map tiles did not load (' + r.status + ')');
+  index = await r.json();
+  worker = new Worker(new URL('tiles-worker.js', import.meta.url));
+  worker.onmessage = ({ data: m }) => {
+    if (m.type === 'tile') {
+      const w = waiting.get(m.id);
+      if (!w) {
+        if (m.data && m.data.close) m.data.close();
+        return;
+      }
+      waiting.delete(m.id);
+      if (m.error) w.no(new Error(m.error));
+      else w.yes({ data: m.data });
+    } else if (m.type === 'progress') {
+      if (onBytes) onBytes(m.bytes);
+    } else if (m.type === 'preloaded' && preloading) {
+      if (m.error) preloading.no(new Error(m.error));
+      else preloading.yes();
+      preloading = null;
+    }
+  };
+  worker.onerror = e => {
+    const err = new Error(e.message || 'The map worker stopped');
+    for (const w of waiting.values()) w.no(err);
+    waiting.clear();
+    if (preloading) preloading.no(err);
+  };
+  worker.postMessage({ type: 'start', base: BASE, index });
+
+  addProtocol('mv', (request, abort) => new Promise((yes, no) => {
+    const [theme, z, x, y] = request.url.slice(5).split('/');
+    const id = nextId++;
+    waiting.set(id, { yes, no });
+    abort.signal.addEventListener('abort', () => {
+      if (!waiting.delete(id)) return;
+      worker.postMessage({ type: 'cancel', id });
+      no(new DOMException('No longer needed', 'AbortError'));
+    });
+    worker.postMessage({ type: 'tile', id, theme, z: +z, x: +x, y: +y });
+  }));
+}
+
+/** Which packs hold the tiles needed to show a place at a given zoom. */
+export function packsFor(themes, zooms, box) {
+  const names = new Set();
+  for (const theme of themes) {
+    (index[theme] || []).forEach(([, zoomList], n) => {
+      for (const z of zooms) {
+        if (!zoomList[z]) continue;
+        const k = 2 ** z;
+        const x0 = tx(box[0], k), x1 = tx(box[2], k), y0 = ty(box[3], k), y1 = ty(box[1], k);
+        for (const xy of zoomList[z].split(' ')) {
+          const [x, y] = xy.split('_');
+          if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
+            names.add(theme + '-' + String(n).padStart(2, '0'));
+            break;
+          }
+        }
+      }
+    });
+  }
+  return [...names];
+}
+
+const tx = (lon, k) => Math.floor((lon + 180) / 360 * k);
+const ty = (lat, k) => {
+  const s = Math.sin(lat * Math.PI / 180);
+  return Math.floor((0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * k);
+};
+
+export function sizeOf(names) {
+  let n = 0;
+  for (const name of names) {
+    const [theme, no] = name.split('-');
+    n += index[theme][+no][0];
+  }
+  return n;
+}
+
+export function totalSize() {
+  let n = 0;
+  for (const rows of Object.values(index)) for (const [size] of rows) n += size;
+  return n;
+}
+
+/** Fetch packs ahead of time and report every bit of progress. */
+export function preload(names, progress) {
+  onBytes = progress || null;
+  if (!names.length) return Promise.resolve();
+  return new Promise((yes, no) => {
+    preloading = { yes, no };
+    worker.postMessage({ type: 'preload', packs: names });
+  });
+}

@@ -1,0 +1,19 @@
+{
+  "text": [
+    "This is an unofficial map. It was not made or approved by the U.S. Fish and Wildlife Service.",
+    "The shape of the land comes from the ground heights that the U.S. Geological Survey measured with laser scanners on aircraft. The hills are drawn taller than they are; the Layers page has a slider for this.",
+    "Unit borders show land that the refuge owns, manages under an agreement, or protects with an easement. They are not survey lines, and some of this land is closed to visitors or belongs to someone else.",
+    "The aerial photos were taken in summer 2025. Colors of photos from different days were evened out."
+  ],
+  "credits": [
+    "Refuge land, trails and visitor places: U.S. Fish and Wildlife Service",
+    "Ground heights: U.S. Geological Survey, 3D Elevation Program",
+    "Aerial photos: U.S. Department of Agriculture, Farm Service Agency, 2025, through the Minnesota Geospatial Information Office; outside the mapped area, U.S. Geological Survey",
+    "Lakes, rivers and wetlands: Minnesota Department of Natural Resources; U.S. Geological Survey, National Hydrography Dataset; U.S. Census Bureau",
+    "State parks, state trails, wildlife management areas and natural areas: Minnesota Department of Natural Resources",
+    "Regional parks and trails: Metropolitan Council",
+    "Roads, railroads and county lines: U.S. Census Bureau, TIGER/Line 2025",
+    "River gauge heights: National Weather Service",
+    "Map drawing software: MapLibre GL JS; letters: EB Garamond and Source Sans 3"
+  ]
+}
