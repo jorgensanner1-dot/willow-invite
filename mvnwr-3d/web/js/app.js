@@ -695,6 +695,7 @@ function locate() {
   if (watch !== null) return end();
   const card = sheetKey();
   let there = null, said = false, exact = false;                                  // the phone may know the position only roughly at first, or always
+  let drawn = null, sure = -Infinity;                                               // the position that the dot shows; when the last exact one came
   b.setAttribute('aria-pressed', 'true');
   note('Looking for your position');
   const remind = () => { note('Still looking for your position. It works best outdoors', 7000); };
@@ -702,9 +703,14 @@ function locate() {
   watch = navigator.geolocation.watchPosition(pos => {
     clearTimeout(patience);
     const at = [pos.coords.longitude, pos.coords.latitude], off = pos.coords.accuracy || 20, rough = off > 150;
-    map.getSource('me').setData({ type: 'FeatureCollection', features: [
-      { type: 'Feature', properties: {}, geometry: circle(at, off) },
-      ...(rough ? [] : [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: at } }])] });
+    if (!rough) sure = performance.now();
+    else if (performance.now() - sure < 20000) return;                              // a rough answer between exact ones, for example from the mobile network: the dot stays
+    if (!drawn || metres(drawn.at, at) > Math.max(2, off / 6) || off > drawn.off * 1.3 || off < drawn.off / 1.3) {      // most answers bring nothing new, and every new drawing costs the phone some work
+      drawn = { at, off };
+      map.getSource('me').setData({ type: 'FeatureCollection', features: [
+        { type: 'Feature', properties: {}, geometry: circle(at, off) },
+        ...(rough ? [] : [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: at } }])] });
+    }
     if (exact || (rough && said)) return;
     said = true;
     exact = !rough;
