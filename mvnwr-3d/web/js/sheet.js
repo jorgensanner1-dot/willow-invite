@@ -43,7 +43,8 @@ export function show(page, { fresh = false } = {}) {
   render(page, page.level || 'half');
 }
 
-function render(page, to) {
+/** `again`: the page has been shown before, and "back" has returned to it. */
+function render(page, to, again) {
   title.textContent = page.title;
   above.replaceChildren(...(page.top ? [page.top()] : []));
   body.replaceChildren(page.build());
@@ -59,7 +60,7 @@ function render(page, to) {
   }
   place();
   body.scrollTop = page.scroll || 0;
-  if (page.focus) page.focus();
+  if (page.focus && !again) page.focus();
   else title.focus({ preventScroll: true });
   onChange();
 }
@@ -69,7 +70,7 @@ export function goBack() {
   const old = pages.pop();
   if (old.onLeave) old.onLeave();
   const page = pages[pages.length - 1];
-  render(page, page.level || 'half');
+  render(page, page.level || 'half', true);
   if (page.onReturn) page.onReturn();
 }
 

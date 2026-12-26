@@ -28,6 +28,7 @@ export function openWater(m, a) {
   panel.hidden = false;
   map.setLayoutProperty('flood', 'visibility', 'visible');
   app.arrange();
+  range.focus({ preventScroll: true });
   const goal = data.first;
   if (still()) set(goal);
   else {                                           // let the water rise slowly the first time
@@ -46,7 +47,7 @@ function say(v) {
   const near = data.marks.filter(m => m.ft > 0 && v >= m.ft - 0.75);
   const m = near[near.length - 1];
   if (!m) return v ? 'Below flood stage at Savage' : 'Move the slider to raise it';
-  return (Math.abs(v - m.ft) <= 0.75 ? '' : 'Higher than ') + (Math.abs(v - m.ft) <= 0.75 ? m.words : m.words.charAt(0).toLowerCase() + m.words.slice(1));
+  return Math.abs(v - m.ft) <= 0.75 ? m.words : m.over;
 }
 
 function paint(ft) {
@@ -64,5 +65,6 @@ export function closeWater() {
   clearInterval(timer);
   $('water').hidden = true;
   map.setLayoutProperty('flood', 'visibility', 'none');
-  app.arrange();
+  app.fit();
+  $('nav-water').focus({ preventScroll: true });
 }

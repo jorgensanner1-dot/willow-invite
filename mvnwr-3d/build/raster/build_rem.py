@@ -13,13 +13,13 @@ def rem_at(z, x, y, pad):
     return h-n
 def one(a):
     z, x, y = a; r = ndimage.gaussian_filter(rem_at(z, x, y, 6), .7)[6:-6, 6:-6]; low = float((r < 12).mean())
-    if low < .004: return z, 0
+    if low < (.004 if z > 9 else .0004): return z, 0
     q = np.round(r*10).clip(0, 255).astype(np.uint8); b = io.BytesIO(); Image.fromarray(np.dstack([q, q, q])).save(b, "WEBP", lossless=True, quality=70, method=4); save("rem", z, x, y, b.getvalue()); return z, b.tell()
 if __name__ == "__main__":
     # only the river valleys: tiles within 6 km of the rivers
     r = gpd.read_file(W + "/out/pdfvec/river_line.gpkg").to_crs(3857).union_all().buffer(6000*1.41)
     from shapely.geometry import box
-    jobs = [(z, *k) for z in (13, 12, 11, 10) for k in D.domain_tiles(z) if box(*D.bounds(z, *k)).intersects(r)]; t = time.time(); S = {}
+    jobs = [(z, *k) for z in (13, 12, 11, 10, 9, 8) for k in D.domain_tiles(z) if box(*D.bounds(z, *k)).intersects(r)]; t = time.time(); S = {}
     with cf.ProcessPoolExecutor(3) as ex:
         for z, n in ex.map(one, jobs, chunksize=4):
             if n: S.setdefault(z, []).append(n)

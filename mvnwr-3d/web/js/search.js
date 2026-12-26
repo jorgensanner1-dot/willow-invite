@@ -1,7 +1,7 @@
 // Finds units, trails, places, towns, lakes, creeks, parks and rules by their names, and by what their cards say.
 
 /** Lower case, without accents, one space between the words and at both ends: ' wat' finds the beginning of a word, ' water ' a whole one. */
-const plain = s => ' ' + s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+const plain = s => ' ' + s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\bsaint\b/g, 'st') + ' ';
 
 /** What people type, and the beginnings of the words that the cards use for the same thing. */
 const SAME = Object.fromEntries([
@@ -22,6 +22,8 @@ const SAME = Object.fromEntries([
   ['swim swimming beach', ['swim', 'beach']],
   ['history historic museum', ['histor', 'museum']],
   ['goose geese', ['goose', 'geese']],
+  ['saint', ['st ']],
+  ['ft', ['fort ']],
 ].flatMap(([typed, found]) => typed.split(' ').map(w => [w, found])));
 
 /** The beginnings of words that count as a hit for a typed word: the word itself, also when it was typed in the plural, and words for the same thing. */

@@ -445,9 +445,9 @@ def above(stage):
 
 flood = {"top": 24, "first": 17, "marks": [
     {"ft": 0, "tick": "low", "words": "River at its usual low level"},
-    {"ft": above(702), "tick": "flood stage", "words": "About where the National Weather Service sets flood stage at Savage"},
-    {"ft": above(714.5), "tick": "2024", "words": "About as high as at Savage on June 28, 2024"},
-    {"ft": above(719.4), "tick": "1965", "words": "About as high as at Savage on April 15, 1965, the record"}],
+    {"ft": above(702), "tick": "flood stage", "words": "About where the National Weather Service sets flood stage at Savage", "over": "Above the height that the National Weather Service calls flood stage at Savage"},
+    {"ft": above(714.5), "tick": "2024", "words": "About as high as at Savage on June 28, 2024", "over": "Higher than at Savage on June 28, 2024"},
+    {"ft": above(719.4), "tick": "1965", "words": "About as high as at Savage on April 15, 1965, the record", "over": "Higher than at Savage on April 15, 1965, the record"}],
     "caution": "The same rise is drawn everywhere, and levees, bridges and culverts are left out. A real flood differs from place to place. This is not a forecast. Gauge heights: National Weather Service, Savage."}
 # ---------- notices ----------
 def cards(name):

@@ -6,14 +6,17 @@
 const SIZE = 512;
 const DEM_BASE = 100, DEM_STEP = 0.25;           // metres = red * 64 + green * 0.25 + 100
 const SHADE = [92, 78, 60];                      // colour of the shaded side of the hills
-const JOBS_AT_ONCE = 6;
+const JOBS_AT_ONCE = 4;                          // pictures being made at the same time
+const LOADS_AT_ONCE = 6;                         // packs being downloaded at the same time
 const PACKS_KEPT = 30;
+const SILENCE = 20000;                           // a download without a single new byte for this long is started again
 
 const where = {};                                // theme -> Map('z/x/y' -> pack number)
 const packs = new Map();                         // pack name -> Promise(Map(key -> base64)), least recently used first
 const decoded = new Map();                       // small store of decoded larger tiles
-const queue = [];
-let base = '', running = 0, shadeTable = null;
+const jobs = new Map();                          // id -> a tile that was asked for and not cancelled
+const queue = [], line = [];                     // tiles whose pack is here; packs that wait for their turn
+let base = '', running = 0, loading = 0, trouble = 0, shadeTable = null;
 
 self.onmessage = ({ data: m }) => {
   if (m.type === 'start') {
@@ -28,28 +31,36 @@ self.onmessage = ({ data: m }) => {
     }
     setShade(1);
   } else if (m.type === 'tile') {
-    queue.push(m);
-    next();
+    jobs.set(m.id, m);
+    const t = m.theme === 'vec' ? { key: m.z + '/' + m.x + '/' + m.y } : nearest(m.theme, m.z, m.x, m.y);
+    const n = t ? where[m.theme] && where[m.theme].get(t.key) : undefined;
+    const ready = () => { if (jobs.has(m.id)) { queue.push(m); next(); } };
+    if (n === undefined) ready();
+    else pack(m.pack = packName(m.theme, n)).then(ready, e => done(m, { error: String(e && e.message || e) }));
   } else if (m.type === 'cancel') {
-    const i = queue.findIndex(q => q.id === m.id);
-    if (i >= 0) queue.splice(i, 1);
+    jobs.delete(m.id);
   } else if (m.type === 'preload') {
     Promise.all(m.packs.map(name => pack(name, n => self.postMessage({ type: 'progress', bytes: n }))))
       .then(() => self.postMessage({ type: 'preloaded' }), e => self.postMessage({ type: 'preloaded', error: String(e) }));
   }
 };
 
-async function next() {
+function done(job, answer) {
+  if (!jobs.delete(job.id)) {
+    if (answer.data && answer.data.close) answer.data.close();
+    return;
+  }
+  const { data } = answer;
+  self.postMessage({ type: 'tile', id: job.id, ...answer }, data instanceof ImageBitmap || data instanceof ArrayBuffer ? [data] : []);
+}
+
+function next() {
   while (running < JOBS_AT_ONCE && queue.length) {
     const job = queue.pop();                     // newest first: that is where the person is looking
+    if (!jobs.has(job.id)) continue;
     running++;
-    make(job.theme, job.z, job.x, job.y).then(
-      data => {
-        const move = data instanceof ImageBitmap || data instanceof ArrayBuffer ? [data] : [];
-        self.postMessage({ type: 'tile', id: job.id, data }, move);
-      },
-      e => self.postMessage({ type: 'tile', id: job.id, error: String(e && e.message || e) })
-    ).finally(() => { running--; next(); });
+    make(job.theme, job.z, job.x, job.y).then(data => done(job, { data }), e => done(job, { error: String(e && e.message || e) }))
+      .finally(() => { running--; next(); });
   }
 }
 
@@ -62,38 +73,74 @@ function pack(name, onBytes) {
     packs.set(name, p);
     return p;
   }
-  p = load(name, onBytes);
+  p = new Promise((yes, no) => { line.push({ name, onBytes, yes, no }); });
   packs.set(name, p);
-  p.catch(() => packs.delete(name));             // try again next time
-  while (packs.size > PACKS_KEPT) packs.delete(packs.keys().next().value);
+  p.then(() => {
+    p.here = true;
+    for (const [old, q] of packs) {
+      if (packs.size <= PACKS_KEPT) break;
+      if (q.here && q !== p) packs.delete(old);
+    }
+  }, () => packs.delete(name));                  // try again next time
+  startLoads();
   return p;
 }
 
+function startLoads() {
+  while (loading < LOADS_AT_ONCE && line.length) {
+    const { name, onBytes, yes, no } = line.pop();
+    if (!onBytes && ![...jobs.values()].some(j => j.pack === name)) {                // the person has moved on
+      packs.delete(name);
+      no(new Error('No longer needed'));
+      continue;
+    }
+    loading++;
+    load(name, onBytes).then(yes, no).finally(() => { loading--; startLoads(); });
+  }
+}
+
+/** Without a connection it keeps trying, more and more slowly, and at once when the connection is back. */
 async function load(name, onBytes) {
-  let last;
-  for (let tries = 0; tries < 3; tries++) {
+  for (let tries = 1; ; tries++) {
+    let got = 0;
     try {
-      const r = await fetch(base + 'tiles/' + name + '.json');
-      if (!r.ok) throw new Error('answer ' + r.status + ' for ' + name);
-      let text = '';
-      if (onBytes && r.body) {
-        const reader = r.body.getReader(), dec = new TextDecoder();
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          text += dec.decode(value, { stream: true });
-          onBytes(value.length);
-        }
-      } else {
-        text = await r.text();
-      }
-      return new Map(JSON.parse(text));
+      const p = await download(name, n => { got += n; if (onBytes) onBytes(n); });
+      if (trouble) self.postMessage({ type: 'trouble', on: false });
+      trouble = 0;
+      return p;
     } catch (e) {
-      last = e;
-      await new Promise(ok => setTimeout(ok, 500 * (tries + 1)));
+      if (onBytes) onBytes(-got);
+      if (e.answer < 500 && e.answer !== 429 && tries >= 3) throw e;                 // the file itself cannot be had
+      if (tries === 2 && !trouble++) self.postMessage({ type: 'trouble', on: true });
+      await new Promise(ok => {
+        const go = () => { clearTimeout(timer); self.removeEventListener('online', go); ok(); };
+        const timer = setTimeout(go, Math.min(12000, 600 * 2 ** (tries - 1)));
+        self.addEventListener('online', go);
+      });
     }
   }
-  throw last;
+}
+
+async function download(name, onBytes) {
+  const stop = new AbortController();
+  let timer = setTimeout(() => stop.abort(), SILENCE);
+  try {
+    const r = await fetch(base + 'tiles/' + name + '.json', { signal: stop.signal });
+    if (!r.ok) throw Object.assign(new Error('answer ' + r.status + ' for ' + name), { answer: r.status });
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let text = '';
+    for (;;) {
+      const { done: end, value } = await reader.read();
+      if (end) break;
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(), SILENCE);
+      text += dec.decode(value, { stream: true });
+      onBytes(value.length);
+    }
+    return new Map(JSON.parse(text));
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const packName = (theme, n) => theme + '-' + String(n).padStart(2, '0');

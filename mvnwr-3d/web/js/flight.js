@@ -8,10 +8,11 @@ let current = null;
 export const flying = () => current !== null;
 export function stopFlight() { if (current) current.stop(); }
 export function pauseFlight() { if (current) current.pause(); }
+/** After the screen has changed its shape. */
+export function redrawFlight() { if (current) current.redraw(); }
 
 /**
  * line      points [longitude, latitude, ...]
- * title     what is being followed
  * describe  distance in metres -> { title, words } for the panel
  * marks     [{ at (0 to 1), words }] under the slider
  * camera    { zoom, pitch, pace (metres a second), soft (metres), far (metres) }
@@ -23,7 +24,8 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
   const soft = measure(smooth(path, step, camera.soft));          // where the camera looks
   const far = measure(smooth(path, step, camera.far));            // which way it faces
   const calm = still();
-  let d = start * path.length, playing = false, last = 0, frame = 0, speed = 1, height = null, bearing = null, held = false;
+  let d = start * path.length, playing = false, last = 0, frame = 0, speed = 1, height = null, bearing = null, low = null;
+  let timer = 0, starting = !calm, held = false, away = false;       // starting: it will go by itself; away: a finger has moved the map
 
   // ---- panel ----
   const panel = $('player');
@@ -32,11 +34,12 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
     d = range.value / 1000 * path.length;
     bearing = null;
     draw(0);
+    button();
   } });
-  range.addEventListener('pointerdown', () => { held = playing; pause(); });
-  range.addEventListener('pointerup', () => { if (held) play(); held = false; });
+  range.addEventListener('pointerdown', () => { held = playing || starting; pause(); });
+  for (const type of ['pointerup', 'pointercancel']) range.addEventListener(type, () => { if (held && d < path.length - 1) play(); held = false; });
   const playButton = el('button', { type: 'button', class: 'action main', onclick: () => (playing ? pause() : play()) });
-  const speedButton = el('button', { type: 'button', class: 'action', 'aria-label': 'Speed', onclick: () => {
+  const speedButton = el('button', { type: 'button', class: 'action', onclick: () => {
     speed = speed === 1 ? 2 : speed === 2 ? 4 : 1;
     speedButton.textContent = 'Speed ' + speed + '×';
   } }, 'Speed 1×');
@@ -53,6 +56,7 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
 
   // ---- camera ----
   function draw(dt, ease) {
+    away = false;
     const t = d / path.length, p = along(soft, t * soft.length);
     const a = along(far, t * far.length - camera.far), b = along(far, t * far.length + camera.far);
     const want = direction(a, b);
@@ -60,7 +64,9 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
     else bearing += ((want - bearing + 540) % 360 - 180) * Math.min(1, dt * 1.2);
     const ground = map.queryTerrainElevation([p[0], p[1]]);
     if (ground !== null) height = height === null || !dt ? ground : height + (ground - height) * Math.min(1, dt * 1.5);
-    const view = { center: [p[0], p[1]], zoom: camera.zoom, pitch: camera.pitch, bearing, elevation: height || 0, padding: app.padding() };
+    const free = app.padding();
+    low = low === null || !dt ? free.bottom : low + (free.bottom - low) * Math.min(1, dt * 1.5);      // the panel grows when its words need a second line: the map follows slowly
+    const view = { center: [p[0], p[1]], zoom: camera.zoom, pitch: camera.pitch, bearing, elevation: height || 0, padding: { ...free, bottom: low } };
     if (ease && !calm) map.easeTo({ ...view, duration: ease, essential: false });
     else map.jumpTo(view);
     if (marker) marker(along(path, d));
@@ -92,14 +98,16 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
       button();
       return;
     }
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
     if (d >= path.length - 1) d = 0;
+    starting = false;
     playing = true;
     app.keepLit(true);
     button();
     map.setCenterClampedToGround(false);
     draw(0, 900);
-    setTimeout(() => {
-      if (!playing) return;
+    timer = setTimeout(() => {
       last = performance.now();
       frame = requestAnimationFrame(tick);
     }, 950);
@@ -107,7 +115,8 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
 
   function pause() {
     if (playing) app.keepLit(false);
-    playing = false;
+    playing = starting = false;
+    clearTimeout(timer);
     cancelAnimationFrame(frame);
     button();
   }
@@ -122,11 +131,14 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
     panel.hidden = true;
     current = null;
     app.arrange();
+    $('nav-fly').focus({ preventScroll: true });
     if (onStop) onStop();
   }
 
   const touched = e => {                           // a finger on the map takes over
-    if (!e.originalEvent || !playing) return;
+    if (!e.originalEvent) return;
+    away = true;
+    if (!playing) return clearTimeout(timer);
     pause();
     map.setCenterClampedToGround(true);
   };
@@ -135,8 +147,9 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
   map.on('pitchstart', touched);
   map.on('zoomstart', touched);
 
-  current = { stop, pause };
+  current = { stop, pause, redraw: () => { if (!playing && !away) draw(0); } };
   button();
+  playButton.focus({ preventScroll: true });
   draw(0, 1600);
-  if (!calm) setTimeout(() => { if (current && current.stop === stop && !playing) play(); }, 1700);
+  if (!calm) timer = setTimeout(play, 1700);
 }

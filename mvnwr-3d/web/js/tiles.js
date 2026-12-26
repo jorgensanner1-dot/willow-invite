@@ -5,8 +5,8 @@ const BASE = new URL('../data/', import.meta.url).href;
 const waiting = new Map();
 let worker, nextId = 1, index = null, onBytes = null, preloading = null;
 
-/** Start the worker and tell it which tile is in which pack. */
-export async function startTiles() {
+/** Start the worker and tell it which tile is in which pack. `onTrouble` hears true when the connection fails and false when it is back. */
+export async function startTiles(onTrouble) {
   const r = await fetch(BASE + 'tiles.json');
   if (!r.ok) throw new Error('The list of map tiles did not load (' + r.status + ')');
   index = await r.json();
@@ -23,6 +23,8 @@ export async function startTiles() {
       else w.yes({ data: m.data });
     } else if (m.type === 'progress') {
       if (onBytes) onBytes(m.bytes);
+    } else if (m.type === 'trouble') {
+      onTrouble(m.on);
     } else if (m.type === 'preloaded' && preloading) {
       if (m.error) preloading.no(new Error(m.error));
       else preloading.yes();

@@ -4,6 +4,7 @@ import { ICON } from './signs.js';
 import { C } from './style.js';
 import { makeSearch } from './search.js';
 import { metres } from './geo.js';
+import { setLevel } from './sheet.js';
 
 export const KIND = {
   visitor_center: 'Visitor center', trailhead: 'Parking and trailhead', boat_launch: 'Boat launch', overlook: 'Overlook', fishing: 'Fishing spot',
@@ -93,7 +94,8 @@ export function makeViews(app) {
         kinds = el('div', { class: 'kinds', role: 'group', 'aria-label': 'Kinds of places' }, GROUPS.map(([name], i) =>
           el('button', { type: 'button', 'aria-pressed': String(i === group), onclick: () => { group = i; input.value = words = ''; fill(); } }, name)));
         input = el('input', { type: 'search', id: 'find', placeholder: 'Place, trail, lake, animal or activity', 'aria-label': 'Search', autocomplete: 'off', enterkeyhint: 'search', value: words,
-          oninput: () => { words = input.value; fill(); } });
+          oninput: () => { words = input.value; fill(); }, onclick: () => setLevel('full') });        // the keyboard takes the lower half of the screen
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); });             // and goes away again
         return el('div', { class: 'find' }, input, kinds);
       },
       build() {
@@ -288,6 +290,9 @@ export function makeViews(app) {
           app.setRise(v);
         } });
         range.style.setProperty('--at', (s.rise - 1) / 4 * 100 + '%');
+        let before = s.rise;                                                        // a finger that only wanted to scroll the page changes nothing
+        range.addEventListener('pointerdown', () => { before = s.rise; });
+        range.addEventListener('pointercancel', () => { range.value = before; range.oninput(); });
         words(s.rise);
         return el('div', {}, choice,
           flip('units', 'Refuge land', 'all 13 units'), flip('approved', 'Approved boundary', 'land the refuge is allowed to buy from willing owners; most of it is private'),

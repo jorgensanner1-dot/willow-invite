@@ -146,5 +146,10 @@ function line(g, x0, y0, x1, y1) {
 
 function box(g, x, y, w, h, r) {
   g.beginPath();
-  g.roundRect(x, y, w, h, r);
+  g.moveTo(x + r, y);                            // roundRect() does the same, but only from Chrome 99 on
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
 }

@@ -6,7 +6,7 @@ import { addSigns } from './signs.js';
 import { $, el, svg, clamp, note, number, still, wide } from './dom.js';
 import { show, close, goBack, covered, sheetOpen, sheetKey, whenSheetChanges, setLevel } from './sheet.js';
 import { makeViews } from './views.js';
-import { fly, flying, stopFlight, pauseFlight } from './flight.js';
+import { fly, flying, stopFlight, pauseFlight, redrawFlight } from './flight.js';
 import { openWater, closeWater, waterOpen } from './water.js';
 import { circle, inside, metres } from './geo.js';
 import { COVER_RIVER } from './cover-river.js';
@@ -23,7 +23,7 @@ const settings = {
 
 /** The whole valley: away from the viewer on an upright screen, from left to right on one that is wider than high. */
 function valley() {
-  const w = innerWidth, h = innerHeight;
+  const pad = app.padding(), w = innerWidth - pad.left, h = innerHeight - Math.max(0, pad.bottom - 62);
   if (w > h * 1.15) return { center: [-93.52, 44.765], zoom: clamp(9.02 + Math.log2(w / 839), 8.6, 10.2), pitch: 50, bearing: -38 };
   return { center: [-93.62, 44.7], zoom: clamp(9.75 + Math.log2(Math.min(w / 412, h / 839)), 8.6, 10.4), pitch: 64, bearing: 54 };
 }
@@ -46,19 +46,32 @@ async function start(kept) {
 
   if (!document.createElement('canvas').getContext('webgl2')) return withoutMap();
 
-  await startTiles();
+  const state = $('cover-state');
+  let got = 0, size = 0, lastNews = performance.now(), broken = false;
+  const sayProgress = () => {
+    if (!size || !state.isConnected || state.querySelector('button')) return;       // failed() has offered to begin again
+    state.textContent = 'Loading the map, ' + number(got / 1e6, 1) + ' of ' + number(size / 1e6, 1) + ' MB'
+      + (broken || performance.now() - lastNews > 9000 ? '. The connection is weak or interrupted. The loading goes on by itself when it is back' : '');
+  };
+  await startTiles(on => {
+    broken = on;
+    if ($('cover')) sayProgress();
+    else if (on) note('The connection is interrupted. The map goes on loading by itself when it is back', 8000);
+  });
   const home = valley(), first = view || home;
   const [lon, lat] = first.center, z = Math.floor(first.zoom), r = 0.42 * 2 ** (9.75 - Math.min(12, first.zoom));
   const box = [lon - r, lat - r * 0.7, lon + r, lat + r * 0.7];
   const names = [...packsFor(['dem'], [z - 3, z - 2, z - 1, z], box), ...packsFor(['rem', 'vec', settings.ground === 'aerial' ? 'aerial' : 'relief'], [z - 1, z, z + 1], box)];
-  const size = sizeOf(names);
-  let got = 0;
-  const state = $('cover-state');
+  size = sizeOf(names);
+  const looking = setInterval(sayProgress, 1500);
   await preload(names, n => {
     got += n;
-    state.textContent = 'Loading the map, ' + number(got / 1e6, 1) + ' of ' + number(size / 1e6, 1) + ' MB';
+    lastNews = performance.now();
+    sayProgress();
     growCoverRiver(got / size);
   });
+  clearInterval(looking);
+  size = 0;
   growCoverRiver(1);
   state.textContent = 'Drawing the valley';
 
@@ -79,16 +92,23 @@ async function start(kept) {
   map.on('style.load', () => addSigns(map));
   map.on('webglcontextlost', () => { lost = true; explainLoss(); });
   map.on('webglcontextrestored', () => { lost = false; rebuildGround(); });
-  await new Promise(ok => {
+  const noWorker = new Promise((_, no) => map.on('error', e => { if (/^Worker failed/.test(e.error && e.error.message)) no(e.error); }));
+  noWorker.catch(() => {});                                                          // the map's own worker file did not arrive: this only matters while starting
+  const soon = f => Promise.race([noWorker, new Promise(f)]);
+  await soon(ok => { map.once('style.load', ok); });                                 // waits for the page to be in front: in the background nothing is drawn
+  applyAll();
+  await soon(ok => {
     map.once('idle', ok);
     setTimeout(ok, 7000);
   });
   connect();
-  applyAll();
   $('cover').classList.add('gone');
   setTimeout(() => $('cover').remove(), 900);
-  if (!view && !still()) map.easeTo({ ...home, duration: 3600, easing: t => 1 - (1 - t) ** 3, essential: false });
-  else if (!view) map.jumpTo(home);
+  if (view) return;
+  aim = valley;
+  arrival = performance.now() + 3600;
+  if (still()) map.jumpTo(home);
+  else map.easeTo({ ...home, duration: 3600, easing: t => 1 - (1 - t) ** 3, essential: false });
 }
 
 // Android takes graphics memory away from pages in the background and normally gives it back when the page is in front again.
@@ -119,12 +139,13 @@ function keepInside(at, zoom) {
 
 // ---------- what other parts of the app may ask for ----------
 
+const openPanel = () => [$('player'), $('water')].find(n => !n.hidden);
 const app = {
   settings,
   get data() { return data; },
 
   padding() {
-    const c = covered(), panel = [$('player'), $('water')].find(n => !n.hidden);
+    const c = covered(), panel = !sheetOpen() && openPanel();
     if (!wide()) return { top: 60, right: 0, bottom: Math.max(c.bottom, panel ? panel.offsetHeight : 0), left: 0 };
     const beside = panel && innerHeight <= 480 ? panel.offsetLeft + panel.offsetWidth : 0;       // on a phone held sideways the panel stands at the left
     return { top: 0, right: 0, bottom: 0, left: Math.max(c.left, beside) };
@@ -132,11 +153,15 @@ const app = {
 
   /** Hide or show the buttons that would lie under an open panel. */
   arrange() {
-    const panel = !$('player').hidden || !$('water').hidden;
-    $('dock').hidden = panel || (sheetOpen() && !(wide() && innerWidth > 1000));
+    const panel = openPanel(), free = app.padding(), message = $('note').style;
+    $('dock').hidden = Boolean(panel) || (sheetOpen() && !(wide() && innerWidth > 1000));
     document.body.classList.toggle('beside', sheetOpen() && wide());
-    $('note').style.bottom = !sheetOpen() ? '' : !wide() ? covered().bottom + 12 + 'px' : $('dock').hidden ? 'calc(var(--bottom) + 16px)' : '';      // messages stand above the sheet
-    $('here').hidden = panel || sheetOpen() || !$('here').textContent;
+    document.body.classList.toggle('covered', sheetOpen() && !wide());
+    // messages stand above the sheet or the panel, or beside them
+    message.bottom = !panel && !sheetOpen() ? '' : !wide() ? free.bottom + 12 + 'px' : panel && innerHeight > 480 ? innerHeight - panel.offsetTop + 12 + 'px' : $('dock').hidden ? 'calc(var(--bottom) + 16px)' : '';
+    message.left = free.left ? (free.left + innerWidth) / 2 + 'px' : '';
+    message.maxWidth = free.left ? innerWidth - free.left - 40 + 'px' : '';
+    $('here').hidden = Boolean(panel) || sheetOpen() || !$('here').textContent;
     $('search-open').hidden = !$('player').hidden || (sheetOpen() && wide());
     document.querySelector('.tools').hidden = !$('player').hidden;
     for (const id of ['nav-places', 'nav-layers']) $(id).setAttribute('aria-expanded', String(sheetOpen() && sheetKey() === id.slice(4)));
@@ -182,16 +207,20 @@ const app = {
   lookAtName(at, zoom, sign) {
     close();
     app.pick(sign ? { type: 'Feature', properties: { kind: 'place', n: sign }, geometry: { type: 'Point', coordinates: at } } : null);
-    go({ center: at, zoom, pitch: 60, bearing: map.getBearing() });
+    const bearing = map.getBearing();
+    go(() => {                                                                      // a place beyond the edge of the map comes into view from farther away
+      const held = keepInside({ lng: at[0], lat: at[1] }, zoom).center, off = metres(at, [held.lng, held.lat]);
+      return { center: at, zoom: off < 50 ? zoom : Math.min(zoom, Math.log2(78271.517 * Math.cos(at[1] * Math.PI / 180) * 0.3 * Math.min(innerWidth, innerHeight) / off)), pitch: 60, bearing };
+    });
   },
 
   lookAtValley() {
     close();
-    go(valley());
+    go(valley);
   },
   lookAtUnit(u) {
     app.pick({ type: 'Feature', properties: { kind: 'unit' }, geometry: outline(shapeOf(u.id)) });
-    go(frame(u.frame, 58));
+    go(() => frame(u.frame, 58));
   },
   lookAtHunting(u) {
     app.setShown('hunting', true);
@@ -201,11 +230,12 @@ const app = {
   },
   lookAtTrail(t) {
     app.pick(trailLines(t));
-    go(frame(t.frame, 56));
+    go(() => frame(t.frame, 56));
   },
   lookAtPlace(p) {
     app.pick({ type: 'Feature', properties: { kind: 'place' }, geometry: { type: 'Point', coordinates: p.at } });
-    go({ center: p.at, zoom: Math.max(14.3, Math.min(15.5, map.getZoom())), pitch: 62, bearing: map.getBearing() });
+    const view = { center: p.at, zoom: Math.max(14.3, Math.min(15.5, map.getZoom())), pitch: 62, bearing: map.getBearing() };
+    go(() => view);
   },
   markTrail(t, k) { walker(pointAt(t.path, k)); },
   pick(thing) {
@@ -215,6 +245,14 @@ const app = {
     if (!thing) walker(null);
     const trail = thing && thing.properties.kind === 'trail';                       // the big unit names would cover it
     map.setLayoutProperty('unit-names', 'visibility', settings.show.units && !trail ? 'visible' : 'none');
+  },
+
+  /** The free part of the screen has changed: the phone was turned, the keyboard went away, or a panel opened. */
+  fit() {
+    app.arrange();
+    if (flying()) redrawFlight();
+    else if (aim) go(aim, Math.max(600, arrival - performance.now()));
+    else map.easeTo({ padding: app.padding(), duration: still() ? 0 : 400 });
   },
 
   /** In the Android app the screen stays on while the map moves by itself. */
@@ -227,6 +265,8 @@ const app = {
   },
 
   flyRiver(from = 0) {
+    spin = 0;
+    aim = null;
     close();
     closeWater();
     const r = data.river;
@@ -241,11 +281,15 @@ const app = {
         return { title: here.length ? here.slice(0, 2).join(' and ') + (here.length > 1 ? ' Units' : ' Unit') : Math.abs(town.mile - mile) < 2.5 ? 'Near ' + town.name : 'Along the Minnesota River',
           words: 'Mile ' + number(mile, 0) + ' of ' + number(r.miles, 0) + (Math.abs(bridge.mile - mile) < 0.5 ? ', ' + bridge.name : ' from Henderson to Fort Snelling') };
       },
+      onStop: remember,
       end: 'Here the Minnesota River joins the Mississippi',
     });
   },
   walkTrail(t) {
+    spin = 0;
+    aim = null;
     close();
+    closeWater();
     app.pick(trailLines(t));
     fly({
       map, app, line: t.path, camera: { zoom: t.miles < 1 ? 15.7 : 15.1, pitch: 64, pace: t.miles < 1 ? 38 : 62, soft: 60, far: 170 },
@@ -254,7 +298,7 @@ const app = {
         return { title: t.name, words: number(k * t.pathMiles, 1) + ' of ' + number(t.pathMiles, 1) + ' miles' + (h !== null ? ', ' + number(h) + ' ft above sea level' : '') };
       },
       marker: walker,
-      onStop: () => app.pick(null),
+      onStop: () => { app.pick(null); remember(); },
       end: 'This is the end of the trail',
     });
   },
@@ -298,13 +342,17 @@ function frame(f, pitch) {
   return { center: f.at, zoom: clamp(zoom, 9, 15.4), pitch, bearing: upright ? f.turn : f.turn - 90 };
 }
 
-function go(view) {
+let aim = null, arrival = 0;                                                        // makes the view that the camera was sent to, null once a finger has moved the map; and when the camera gets there
+function go(make, ms) {
   spin = 0;
   stopFlight();
-  const options = { ...view, padding: app.padding(), essential: false };
+  aim = make;
+  const view = make(), options = { ...view, padding: app.padding(), essential: false };
   if (still()) return map.jumpTo(options);
   const far = metres([map.getCenter().lng, map.getCenter().lat], view.center) / 1000;
-  map.flyTo({ ...options, duration: clamp(900 + far * 70, 1300, 3400), curve: 1.25 });
+  const duration = ms || clamp(900 + far * 70, 1300, 3400);
+  arrival = performance.now() + duration;
+  map.flyTo({ ...options, duration, curve: 1.25 });
 }
 
 // ---------- slow turn around the middle of the screen ----------
@@ -312,12 +360,14 @@ let spin = 0;
 function turn() {
   if (still()) return map.jumpTo({ bearing: map.getBearing() + 60 });
   const mine = spin = performance.now();
-  const from = map.getBearing();
-  let begin = 0;
+  let begin = 0, from = 0;
   const step = now => {
     if (spin !== mine) return;
-    if (map.isMoving() && !begin) return requestAnimationFrame(step);                // wait until the camera has arrived
-    begin = begin || now;
+    if (!begin) {
+      if (map.isMoving()) return requestAnimationFrame(step);                        // wait until the camera has arrived
+      begin = now;
+      from = map.getBearing();
+    }
     const t = (now - begin) / 1000;
     map.setBearing(from + Math.min(t * t * 3, t * 9 - 6.75 + (t < 1.5 ? 6.75 - t * 9 + t * t * 3 : 0)));
     if (t < 42) requestAnimationFrame(step);
@@ -396,23 +446,25 @@ function connect() {
   button('search-open', () => app.openPlaces(true));
   button('nav-places', () => app.openPlaces());
   button('nav-fly', () => app.flyRiver());
-  button('nav-water', () => { close(); openWater(map, app); });
+  button('nav-water', () => { close(); openWater(map, app); app.fit(); });
   button('nav-layers', () => app.openLayers());
-  button('compass', () => { spin = 0; map.easeTo({ bearing: 0, duration: still() ? 0 : 600 }); });
-  button('tilt', () => { spin = 0; map.easeTo({ pitch: map.getPitch() > 12 ? 0 : 62, duration: still() ? 0 : 700 }); });
-  button('zoom-in', () => map.zoomIn({ duration: still() ? 0 : 300 }));
-  button('zoom-out', () => map.zoomOut({ duration: still() ? 0 : 300 }));
+  button('compass', () => { spin = 0; aim = null; map.easeTo({ bearing: 0, duration: still() ? 0 : 600 }); });
+  button('tilt', () => { spin = 0; aim = null; map.easeTo({ pitch: map.getPitch() > 12 ? 0 : 62, duration: still() ? 0 : 700 }); });
+  button('zoom-in', () => { spin = 0; aim = null; map.zoomIn({ duration: still() ? 0 : 300 }); });
+  button('zoom-out', () => { spin = 0; aim = null; map.zoomOut({ duration: still() ? 0 : 300 }); });
 
   const needle = $('compass').firstElementChild;
   map.on('rotate', () => { needle.style.transform = 'rotate(' + -map.getBearing() + 'deg)'; });
-  map.on('pitchend', () => {
+  const lean = () => {
     const leaning = map.getPitch() > 12;
     $('tilt').setAttribute('aria-pressed', String(leaning));
     $('tilt').firstElementChild.textContent = leaning ? '3D' : '2D';
-  });
+  };
+  map.on('pitchend', lean);
+  lean();
   needle.style.transform = 'rotate(' + -map.getBearing() + 'deg)';
 
-  for (const type of ['dragstart', 'rotatestart', 'pitchstart', 'zoomstart']) map.on(type, e => { if (e.originalEvent) spin = 0; });
+  for (const type of ['dragstart', 'rotatestart', 'pitchstart', 'zoomstart']) map.on(type, e => { if (e.originalEvent) { spin = 0; aim = null; } });
   map.getCanvas().addEventListener('pointerdown', () => { spin = 0; }, { passive: true });
 
   let timer = 0;
@@ -422,7 +474,14 @@ function connect() {
   map.on('idle', whereSoon);
   where();
 
-  map.on('click', tap);
+  let wait = 0;                                                                    // two quick taps zoom, so a single one waits a moment before it opens a card
+  map.on('click', e => { clearTimeout(wait); wait = setTimeout(() => tap(e), 300); });
+  for (const type of ['touchstart', 'zoomstart', 'dragstart']) map.on(type, () => clearTimeout(wait));
+  let turned = 0;
+  addEventListener('resize', () => {
+    clearTimeout(turned);
+    turned = setTimeout(app.fit, 250);
+  });
   addEventListener('keydown', e => { if (e.key === 'Escape') window.appBack(); });
   if (IN_ANDROID_APP && navigator.geolocation) {
     $('locate').hidden = false;
@@ -495,18 +554,21 @@ function locate() {
     if (!first) return;
     first = false;
     const held = keepInside({ lng: at[0], lat: at[1] }, 14).center;
+    const shape = data.shapes.find(s => inside(at, s.geometry));
     if (metres([held.lng, held.lat], at) > 400) {
       const u = nearestUnit(at);
       note('You are outside this map. The nearest part of the refuge is the ' + u.name + ' Unit, about ' + number(u.off / 1609.34) + ' miles away in a straight line', 8000);
-    } else {
-      const shape = data.shapes.find(s => inside(at, s.geometry));
-      note(shape ? 'You are in the ' + views.unit(shape.unit).name + ' Unit' : 'This is where you are');
-      go({ center: at, zoom: Math.max(14.4, map.getZoom()), pitch: map.getPitch(), bearing: map.getBearing() });
+      return;
     }
+    note(shape ? 'You are in the ' + views.unit(shape.unit).name + ' Unit' : 'The blue dot is where you are');
+    if (flying()) return;                                                           // the flight goes on, the dot is on the map all the same
+    const view = { center: at, zoom: Math.max(14.4, map.getZoom()), pitch: map.getPitch(), bearing: map.getBearing() };
+    go(() => view);
   }, err => {
     navigator.geolocation.clearWatch(watch);
     watch = null;
     b.setAttribute('aria-pressed', 'false');
+    map.getSource('me').setData(empty());
     note(err.code === 1 ? 'The phone did not allow this app to see your position. You can change that in the phone’s settings, under Apps' : 'No position yet. It works best outdoors', 7000);
   }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 25000 });
 }

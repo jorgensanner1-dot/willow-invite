@@ -6,8 +6,12 @@
 <meta name="claude:search" content="Interactive 3D map of the Minnesota Valley National Wildlife Refuge, from Fort Snelling to Henderson. Shows every refuge unit, trail, visitor center, parking lot and boat launch on the real shape of the land, with summer 2025 aerial photos. Can fly along the river and show how far high water reaches.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2EAD8">
-<link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css">
+<script>
+// A style sheet that did not arrive is asked for again every two seconds.
+function again(link) { setTimeout(function () { link.href = link.href.split('?')[0] + '?' + Date.now(); }, 2000); }
+</script>
+<link rel="stylesheet" href="vendor/maplibre-gl.css" onerror="again(this)">
+<link rel="stylesheet" href="style.css" onerror="again(this)">
 </head>
 <body>
 
@@ -49,7 +53,7 @@
       <button id="sheet-close" class="icon-button" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </header>
     <div id="sheet-top"></div>
-      <div id="sheet-body" class="sheet-body"></div>
+    <div id="sheet-body" class="sheet-body"></div>
   </section>
 
   <p id="note" class="note" role="status" hidden></p>
@@ -64,6 +68,37 @@
   </div>
 </div>
 
+<script>
+// Speaks up when the program below cannot: a file of it did not arrive or stands still, or this browser is too old to read it.
+(function () {
+  var state = document.getElementById('cover-state'), seen = '', since = Date.now();
+  var button = document.createElement('button');
+  button.className = 'action main';
+  button.type = 'button';
+  button.textContent = 'Try again';
+  button.style.marginTop = '14px';
+  button.hidden = true;
+  button.onclick = function () { location.reload(); };
+  state.after(button);                             // beside the text about the progress, which is written anew all the time
+
+  var watch = setInterval(function () {            // offers to begin again after 20 seconds without news
+    if (!state.isConnected) return clearInterval(watch);
+    if (state.textContent !== seen || document.hidden) {
+      seen = state.textContent;
+      since = Date.now();
+    }
+    button.hidden = Date.now() - since < 20000 || Boolean(document.querySelector('#cover-state button, .cover img'));
+  }, 1000);
+
+  addEventListener('error', function (e) {
+    if (window.appBack || !(e.error || e.target.tagName === 'SCRIPT')) return;       // the program runs and reports its own errors, or it was only a picture or a font
+    var old = e.error instanceof SyntaxError;
+    clearInterval(watch);
+    state.textContent = old ? 'This browser is too old for the map. A newer version of Chrome can open it.' : 'The map did not load. The connection may have been interrupted.';
+    button.hidden = old;
+  }, true);
+})();
+</script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
