@@ -52,11 +52,14 @@ export async function startTiles(onTrouble) {
   }));
 }
 
+/** The finest zoom level of a kind of tile; 0 when there are none. */
+export const finest = theme => Math.max(0, ...(index[theme] || []).flatMap(([, zoomList]) => Object.keys(zoomList).map(Number)));
+
 /** Which packs hold the tiles needed to show a place at a given zoom. */
 export function packsFor(themes, zooms, box) {
   const names = new Set();
   for (const theme of themes) {
-    (index[theme] || []).forEach(([, zoomList], n) => {
+    (index[theme] || []).forEach(([, zoomList, mark], n) => {
       for (const z of zooms) {
         if (!zoomList[z]) continue;
         const k = 2 ** z;
@@ -64,7 +67,7 @@ export function packsFor(themes, zooms, box) {
         for (const xy of zoomList[z].split(' ')) {
           const [x, y] = xy.split('_');
           if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
-            names.add(theme + '-' + String(n).padStart(2, '0'));
+            names.add(theme + '-' + String(n).padStart(2, '0') + '-' + mark);
             break;
           }
         }
@@ -86,12 +89,6 @@ export function sizeOf(names) {
     const [theme, no] = name.split('-');
     n += index[theme][+no][0];
   }
-  return n;
-}
-
-export function totalSize() {
-  let n = 0;
-  for (const rows of Object.values(index)) for (const [size] of rows) n += size;
   return n;
 }
 

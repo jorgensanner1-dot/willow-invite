@@ -1,7 +1,6 @@
 // What the sheet can show: the list of places, one card per refuge unit, trail and place, the layers, and the notes about the map.
 import { el, svg, icon, number, miles, clamp } from './dom.js';
 import { ICON } from './signs.js';
-import { C } from './style.js';
 import { makeSearch } from './search.js';
 import { metres } from './geo.js';
 import { setLevel } from './sheet.js';
@@ -13,9 +12,9 @@ export const KIND = {
 const ABOUT = 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5.5M12 7.6v.1';
 const TONE = { boat_launch: 'water', fishing: 'water', historic: 'old', landmark: 'old', visitor_center: 'house' };
 const LAND = [
-  ['fee', 'Owned by the U.S. Fish and Wildlife Service', '#3F6B2A'],
-  ['agreement', 'Managed under an agreement with the owner', '#2E86B8'],
-  ['easement', 'Protected by an easement on private land', '#D69A2D'],
+  ['fee', 'Owned by the U.S. Fish and Wildlife Service', 'var(--owned)'],
+  ['agreement', 'Managed under an agreement with the owner', 'var(--agreed)'],
+  ['easement', 'Protected by an easement on private land', 'var(--eased)'],
 ];
 
 export function makeViews(app) {
@@ -209,14 +208,13 @@ export function makeViews(app) {
     const path = up.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
     const lines = [];
     for (let v = low; v <= high; v += step) {
-      lines.push(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), stroke: v === low ? '#BFB196' : '#E3D9C5' }), svg('text', { x: L - 7, y: y(v) + 4.5, 'text-anchor': 'end' }, number(v) + ' ft'));
+      lines.push(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: v === low ? 'base' : 'level' }), svg('text', { x: L - 7, y: y(v) + 4.5, 'text-anchor': 'end' }, number(v) + ' ft'));
     }
-    const mark = svg('line', { y1: T - 4, y2: H - B, stroke: '#7A3E2C', 'stroke-width': 1.5, visibility: 'hidden' });
-    const dot = svg('circle', { r: 5, fill: '#7A3E2C', stroke: '#F8F2E5', 'stroke-width': 2, visibility: 'hidden' });
+    const mark = svg('line', { y1: T - 4, y2: H - B, class: 'mark', visibility: 'hidden' });
+    const dot = svg('circle', { r: 5, class: 'dot', visibility: 'hidden' });
     const read = el('p', { class: 'read', 'aria-live': 'polite' }, 'Lowest ' + number(lo) + ' ft, highest ' + number(hi) + ' ft above sea level');
     const drawing = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', tabindex: 0, 'aria-label': 'Height of the ground along the trail, from ' + number(up[0]) + ' feet at the start to ' + number(up[n - 1]) + ' feet at the end. The arrow keys move along it' },
-      ...lines, svg('path', { d: path + `L${x(n - 1)} ${H - B}L${x(0)} ${H - B}Z`, fill: '#4D6B3C', 'fill-opacity': 0.14 }),
-      svg('path', { d: path, fill: 'none', stroke: '#4D6B3C', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }), mark, dot,
+      ...lines, svg('path', { d: path + `L${x(n - 1)} ${H - B}L${x(0)} ${H - B}Z`, class: 'ground' }), svg('path', { d: path, class: 'top' }), mark, dot,
       svg('text', { x: L, y: H - 5 }, 'start'), svg('text', { x: W - R, y: H - 5, 'text-anchor': 'end' }, miles(long)));
     let at = 0;
     const show = k => {
@@ -279,6 +277,11 @@ export function makeViews(app) {
           const button = e.currentTarget;
           if (await app.setGround(k)) for (const b of choice.children) b.setAttribute('aria-pressed', String(b === button));
         } }, el('img', { src, alt: '', width: 320, height: 148 }), el('span', {}, name, el('small', {}, words)))));
+        const looks = el('div', { class: 'three', role: 'group', 'aria-label': 'Colors' }, [['auto', 'As on the phone'], ['light', 'Light'], ['dark', 'Dark']].map(([k, name]) =>
+          el('button', { type: 'button', 'aria-pressed': String(s.look === k), onclick: e => {
+            app.setLook(k);
+            for (const b of looks.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+          } }, name)));
         const flip = (key, name, words) => el('label', { class: 'switch' }, el('span', {}, name, words ? el('small', {}, words) : null),
           el('input', { type: 'checkbox', role: 'switch', checked: s.show[key], onchange: e => app.setShown(key, e.currentTarget.checked) }));
         const say = el('p', { class: 'meta' });
@@ -294,9 +297,9 @@ export function makeViews(app) {
         range.addEventListener('pointerdown', () => { before = s.rise; });
         range.addEventListener('pointercancel', () => { range.value = before; range.oninput(); });
         words(s.rise);
-        return el('div', {}, choice,
+        return el('div', {}, choice, el('h3', {}, 'Colors'), looks, el('h3', {}, 'On the map'),
           flip('units', 'Refuge land', 'all 13 units'), flip('approved', 'Approved boundary', 'land the refuge is allowed to buy from willing owners; most of it is private'),
-          flip('hunting', 'Hunting areas', el('span', { class: 'legend' }, [[C.huntOpen, 'open to the public'], [C.huntSpecial, 'special hunts only']].map(([color, name]) => el('span', {}, el('i', { style: 'background:' + color }), name)))),
+          flip('hunting', 'Hunting areas', el('span', { class: 'legend' }, [['--hunt-open', 'open to the public'], ['--hunt-special', 'special hunts only']].map(([color, name]) => el('span', {}, el('i', { style: 'background:var(' + color + ')' }), name)))),
           flip('trails', 'Trails'), flip('places', 'Parking, visitor centers and sights'), flip('parks', 'State and regional parks'), flip('roads', 'Roads and railroads'), flip('names', 'Names of towns, lakes and streams'),
           el('h3', {}, 'Height of the hills'), range, say,
           el('h3', {}, 'About'), el('ul', { class: 'rows' }, row({ path: ABOUT, name: 'About the refuge and this map', detail: 'rules, sources, and what to check before you go', go: () => app.openAbout() })));

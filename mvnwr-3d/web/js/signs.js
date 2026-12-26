@@ -1,6 +1,5 @@
 // Small pictures used on the map, drawn here so they are sharp on every screen: place pins, road shields, the stem under
 // unit names and the "you are here" dot.
-import { C } from './style.js';
 
 // Simple line drawings on a 24 x 24 grid.
 export const ICON = {
@@ -23,28 +22,31 @@ export const ICON = {
   water: 'M3 9c2 0 2-1.5 4-1.5S9 9 11 9s2-1.5 4-1.5S17 9 19 9s1.5-.5 2-.8M3 14c2 0 2-1.5 4-1.5S9 14 11 14s2-1.5 4-1.5S17 14 19 14s1.5-.5 2-.8M3 19c2 0 2-1.5 4-1.5S9 19 11 19s2-1.5 4-1.5S17 19 19 19s1.5-.5 2-.8',
 };
 
+const HERE = '#B4401F';
 const PIN = {
   visitor_center: '#7A3E2C', trailhead: '#4D6B3C', boat_launch: '#3F6676', overlook: '#4D6B3C', fishing: '#3F6676', historic: '#5A3F33',
   restroom: '#5E554A', kiosk: '#4D6B3C', picnic: '#4D6B3C', park: '#56663F', nature: '#56663F', natural: '#56663F', landmark: '#5A3F33',
 };
 
-export function addSigns(map) {
-  const k = Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio || 1)));
+/** `C` is the set of colours of the map. Signs that are there already are drawn anew. */
+export function addSigns(map, C) {
+  const k = Math.min(4, Math.max(2, Math.ceil(window.devicePixelRatio || 1)));
   const draw = (id, w, h, paint, options) => {
-    if (map.hasImage(id)) return;
     const c = document.createElement('canvas');
     c.width = w * k;
     c.height = h * k;
     const g = c.getContext('2d');
     g.scale(k, k);
     paint(g);
-    map.addImage(id, g.getImageData(0, 0, c.width, c.height), { pixelRatio: k, ...options });
+    const picture = g.getImageData(0, 0, c.width, c.height);
+    if (map.hasImage(id)) map.updateImage(id, picture);
+    else map.addImage(id, picture, { pixelRatio: k, ...options });
   };
 
   for (const [kind, color] of Object.entries(PIN)) {
     draw('pin-' + kind, 28, 38, g => pin(g, color, ICON[kind]));
   }
-  draw('pin-here', 28, 38, g => pin(g, '#B4401F', null));
+  draw('pin-here', 28, 38, g => pin(g, HERE, null));
 
   // stem under a unit name: a thin line that ends in a dot on the ground
   draw('stem', 9, 26, g => {
@@ -100,9 +102,9 @@ export function addSigns(map) {
     g.lineWidth = 1.1;
     g.stroke();
   };
-  draw('shield-US', 22, 19, plain(6, '#FFFDF6', '#4B443A'), stretch(22, 10, 12));
-  draw('shield-MN', 22, 19, plain(2.5, '#FFFDF6', '#3F5F80'), stretch(22, 10, 12));
-  draw('shield-CO', 22, 19, plain(2.5, '#F6F0E2', '#A79A86'), stretch(22, 10, 12));
+  draw('shield-US', 22, 19, plain(6, C.sign, C.signLine), stretch(22, 10, 12));
+  draw('shield-MN', 22, 19, plain(2.5, C.sign, C.signState), stretch(22, 10, 12));
+  draw('shield-CO', 22, 19, plain(2.5, C.signCounty, C.signCountyLine), stretch(22, 10, 12));
 }
 
 function pin(g, color, icon) {

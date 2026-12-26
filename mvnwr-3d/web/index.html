@@ -7,6 +7,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2EAD8">
 <script>
+// Light or dark is settled before anything is drawn; js/look.js takes over later.
+(function () {
+  var root = document.documentElement, look;
+  try { look = JSON.parse(localStorage.getItem('mvnwr-3d') || '{}').look; } catch (e) { /* nothing is kept in private mode */ }
+  var dark = look === 'dark' || (look !== 'light' && (root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches));
+  root.dataset.look = dark ? 'dark' : 'light';
+})();
+
 // A style sheet that did not arrive is asked for again every two seconds.
 function again(link) { setTimeout(function () { link.href = link.href.split('?')[0] + '?' + Date.now(); }, 2000); }
 </script>

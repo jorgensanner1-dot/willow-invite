@@ -1,23 +1,24 @@
 // Starts the app and connects the map, the buttons and the sheet.
 import { Map as View, LngLat, Marker } from '../vendor/maplibre-gl.mjs';
-import { startTiles, preload, packsFor, sizeOf } from './tiles.js';
-import { makeStyle, GROUP, empty } from './style.js';
+import { startTiles, preload, packsFor, sizeOf, finest } from './tiles.js';
+import { makeStyle, colors, recolor, GROUP, empty } from './style.js';
 import { addSigns } from './signs.js';
+import { isDark, setLook, whenLookChanges } from './look.js';
 import { $, el, svg, clamp, note, number, still, wide } from './dom.js';
 import { show, close, goBack, covered, sheetOpen, sheetKey, whenSheetChanges, setLevel } from './sheet.js';
 import { makeViews } from './views.js';
 import { fly, flying, stopFlight, pauseFlight, redrawFlight } from './flight.js';
-import { openWater, closeWater, waterOpen } from './water.js';
+import { openWater, closeWater, waterOpen, repaintWater } from './water.js';
 import { circle, inside, metres } from './geo.js';
 import { COVER_RIVER } from './cover-river.js';
 
 const IN_ANDROID_APP = /MVNWRApp\//.test(navigator.userAgent);
 const AREA = [[-94.09, 44.52, -93.0, 44.925], [-93.32, 44.9, -93.02, 45.11]];      // the middle of the screen stays inside these
-const NEAREST = 17.2, FARTHEST = 8.2, STEEPEST = 78;
+const NEAREST = 19.4, FARTHEST = 8.2, STEEPEST = 78;
 
 let map, data, views;
 const settings = {
-  ground: 'map', rise: 2.5,
+  ground: 'map', rise: 2.5, look: 'auto',
   show: { units: true, approved: false, hunting: false, trails: true, places: true, parks: true, roads: true, names: true },
 };
 
@@ -42,6 +43,7 @@ async function start(kept) {
   data.names = files[1];
   data.shapes = files[2];
   Object.assign(settings, remembered(), kept && kept.settings);
+  setLook(settings.look);
   const view = (kept && kept.view) || settings.view || null;
 
   if (!document.createElement('canvas').getContext('webgl2')) return withoutMap();
@@ -58,10 +60,11 @@ async function start(kept) {
     if ($('cover')) sayProgress();
     else if (on) note('The connection is interrupted. The map goes on loading by itself when it is back', 8000);
   });
+  if (!finest(settings.ground)) settings.ground = 'map';
   const home = valley(), first = view || home;
-  const [lon, lat] = first.center, z = Math.floor(first.zoom), r = 0.42 * 2 ** (9.75 - Math.min(12, first.zoom));
-  const box = [lon - r, lat - r * 0.7, lon + r, lat + r * 0.7];
-  const names = [...packsFor(['dem'], [z - 3, z - 2, z - 1, z], box), ...packsFor(['rem', 'vec', settings.ground === 'aerial' ? 'aerial' : 'relief'], [z - 1, z, z + 1], box)];
+  const [lon, lat] = first.center, z = Math.floor(first.zoom), r = Math.max(0.006, 0.42 * 2 ** (9.75 - first.zoom));
+  const box = [lon - r, lat - r * 0.7, lon + r, lat + r * 0.7], picture = settings.ground === 'map' ? 'relief' : settings.ground, p = Math.min(finest(picture), Math.round(first.zoom + 1));
+  const names = [...packsFor(['dem'], [z - 3, z - 2, z - 1, z], box), ...packsFor(['rem', 'vec'], [z - 1, z, z + 1], box), ...packsFor([picture], [p - 2, p - 1, p], box)];
   size = sizeOf(names);
   const looking = setInterval(sayProgress, 1500);
   await preload(names, n => {
@@ -75,12 +78,13 @@ async function start(kept) {
   growCoverRiver(1);
   state.textContent = 'Drawing the valley';
 
+  const shown = { labels, finest: Object.fromEntries(['dem', 'rem', 'relief', 'aerial', 'spring'].map(theme => [theme, finest(theme)])), river: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: data.river.line.map(p => [p[0], p[1]]) } } };
   map = new View({
     container: 'map',
-    style: makeStyle({ labels, river: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: data.river.line.map(p => [p[0], p[1]]) } } }),
+    style: makeStyle(shown, colors(isDark())),
     ...(view || { ...home, zoom: home.zoom - 0.7, pitch: 40, bearing: home.bearing - 37 }),
     minZoom: FARTHEST, maxZoom: NEAREST, maxPitch: STEEPEST,
-    pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    pixelRatio: sharpness = Math.min(window.devicePixelRatio || 1, 3.5),
     maxTileCacheSize: 36, fadeDuration: 180, attributionControl: false, renderWorldCopies: false,
     transformConstrain: keepInside,
   });
@@ -89,7 +93,7 @@ async function start(kept) {
     if (e.error && e.error.name === 'AbortError') return;
     console.error(e.error || e);
   });
-  map.on('style.load', () => addSigns(map));
+  map.on('style.load', () => addSigns(map, colors(isDark())));
   map.on('webglcontextlost', () => { lost = true; explainLoss(); });
   map.on('webglcontextrestored', () => { lost = false; rebuildGround(); });
   const noWorker = new Promise((_, no) => map.on('error', e => { if (/^Worker failed/.test(e.error && e.error.message)) no(e.error); }));
@@ -101,7 +105,14 @@ async function start(kept) {
     map.once('idle', ok);
     setTimeout(ok, 7000);
   });
+  whenLookChanges(dark => {
+    addSigns(map, colors(dark));
+    recolor(map, makeStyle(shown, colors(dark)));
+    applyGround();
+    repaintWater();
+  });
   connect();
+  watchSpeed();
   $('cover').classList.add('gone');
   setTimeout(() => $('cover').remove(), 900);
   if (view) return;
@@ -109,6 +120,21 @@ async function start(kept) {
   arrival = performance.now() + 3600;
   if (still()) map.jumpTo(home);
   else map.easeTo({ ...home, duration: 3600, easing: t => 1 - (1 - t) ** 3, essential: false });
+}
+
+// The map is drawn with every point that the screen has. On a phone that gets too slow with that, it is drawn a little less finely.
+let sharpness = 1;
+function watchSpeed() {
+  let last = 0, frames = 0, time = 0;
+  map.on('render', () => {
+    const now = performance.now(), took = now - last;
+    last = now;
+    if (!map.isMoving() || took > 300) return;                                       // it has only just begun to move, or it was waiting
+    time += took;
+    if (++frames < 90) return;
+    if (time / frames > 48 && sharpness > 1.5) map.setPixelRatio(sharpness = Math.max(1.5, sharpness * 0.75));
+    frames = time = 0;
+  });
 }
 
 // Android takes graphics memory away from pages in the background and normally gives it back when the page is in front again.
@@ -168,7 +194,7 @@ const app = {
   },
 
   async setGround(kind) {
-    if (kind === 'aerial' && !(await canShowPhotos())) {
+    if (kind !== 'map' && !(await canShowPhotos())) {
       note('This browser cannot open the aerial photos (AVIF pictures). A newer version of Chrome can', 7000);
       return false;
     }
@@ -176,6 +202,11 @@ const app = {
     applyGround();
     remember();
     return true;
+  },
+  setLook(to) {
+    settings.look = to;
+    setLook(to);
+    remember();
   },
   setShown(key, on) {
     settings.show[key] = on;
@@ -385,23 +416,28 @@ function canShowPhotos() {
 }
 
 function applyGround() {
-  const photo = settings.ground === 'aerial';
+  const photo = settings.ground !== 'map', C = colors(isDark());
   const visible = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-  visible('aerial', photo);
+  for (const id of ['aerial', 'spring']) if (map.getLayer(id)) visible(id, settings.ground === id);
   for (const id of ['relief', 'valley', 'marsh', 'water', 'water-line']) visible(id, !photo);
   visible('units-fill', !photo && settings.show.units);
   visible('parks-fill', !photo && settings.show.parks);
-  map.setPaintProperty('units-line', 'line-color', photo ? '#E9F2C8' : '#4D6B3C');
-  map.setPaintProperty('streams', 'line-opacity', photo ? 0.35 : 1);
-  for (const id of ['roads-local', 'roads-minor']) map.setPaintProperty(id, 'line-color', photo ? '#F4EAD6' : id === 'roads-local' ? '#D5C8B1' : '#CDBFA7');
-  for (const id of ['roads-local', 'roads-minor']) map.setPaintProperty(id, 'line-opacity', photo ? 0.45 : ['interpolate', ['linear'], ['zoom'], id === 'roads-local' ? 12.6 : 10, 0, id === 'roads-local' ? 13.2 : 10.8, 1]);
+  map.setPaintProperty('units-line', 'line-color', photo ? C.photo.units : C.refugeLine);
+  // over a photo the drawn lines step back on the way in, so that the real roads, paths and shores can be seen
+  const less = (...stops) => ['interpolate', ['linear'], ['zoom'], ...stops];
+  map.setPaintProperty('streams', 'line-opacity', photo ? less(14, 0.35, 16, 0) : 1);
+  for (const id of ['roads', 'ramps', 'roads-case', 'ramps-case', 'rails', 'runways']) map.setPaintProperty(id, 'line-opacity', photo ? less(13.5, 1, 15.5, 0.28, 17, 0) : 1);
+  map.setPaintProperty('trails', 'line-opacity', photo ? less(15.5, 1, 18, 0.5) : 1);
+  map.setPaintProperty('trails-case', 'line-opacity', photo ? less(15.5, 0.8, 18, 0.25) : 0.8);
+  for (const id of ['roads-local', 'roads-minor']) map.setPaintProperty(id, 'line-color', photo ? C.photo.roads : id === 'roads-local' ? C.local : C.minor);
+  for (const id of ['roads-local', 'roads-minor']) map.setPaintProperty(id, 'line-opacity', photo ? less(13.5, 0.45, 15.5, 0.2, 17, 0) : ['interpolate', ['linear'], ['zoom'], id === 'roads-local' ? 12.6 : 10, 0, id === 'roads-local' ? 13.2 : 10.8, 1]);
   map.moveLayer('hunting-fill', photo ? 'flood' : 'marsh');                         // over the photo, but under the lakes of the drawn map
   map.setPaintProperty('hunting-fill', 'fill-opacity', photo ? 0.55 : 0.92);
   document.body.classList.toggle('photo', photo);
 }
 
 function applyShown(key) {
-  const photo = settings.ground === 'aerial';
+  const photo = settings.ground !== 'map';
   for (const id of GROUP[key]) {
     const on = settings.show[key] && !(photo && (id === 'units-fill' || id === 'parks-fill'));
     map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
@@ -598,9 +634,9 @@ window.appBack = () => {
 function drawCoverRiver() {
   const pts = COVER_RIVER;
   const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join('');
-  const line = (color, id) => svg('path', { d, id, fill: 'none', stroke: color, 'stroke-width': 4.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  const line = (kind, id) => svg('path', { d, id, class: kind });
   const [a, b] = [pts[0], pts[pts.length - 1]];
-  $('cover-river').replaceChildren(line('#DDD0B8'), line('#7FA5AF', 'cover-line'),
+  $('cover-river').replaceChildren(line('bed'), line('stream', 'cover-line'),
     svg('text', { x: a[0] + 12, y: a[1] + 3 }, 'Henderson'), svg('text', { x: b[0], y: b[1] - 12, 'text-anchor': 'end' }, 'Fort Snelling'));
   growCoverRiver(0.02);
 }

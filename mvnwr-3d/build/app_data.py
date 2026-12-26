@@ -5,6 +5,7 @@ usage: app_data.py <folder with the .gpkg and .json layers> <facts.json> <folder
 import json, math, os, re, sys, unicodedata
 import geopandas as gpd
 import numpy as np
+import pandas as pd
 import shapely
 from scipy import ndimage
 from shapely.geometry import LineString, MultiLineString, Point
@@ -411,12 +412,15 @@ if os.path.exists(os.path.join(SRC, "counties.gpkg")):
             label("county", r.name if "ounty" in r.name else r.name+" County", (r.geometry.x, r.geometry.y), 1)
     except Exception as e:
         print("no county names:", e)
-w = layer("water")
-if "name" in w and w.name.notna().any():
-    for name, g in w[w.name.notna() & (w.name != "") & (w.kind == "lake")].dissolve("name").iterrows():
-        big = max(getattr(g.geometry, "geoms", [g.geometry]), key=lambda p: p.area)
+w, m = layer("water"), layer("marsh")
+wet = pd.concat([w[w.kind == "lake"], m])[["name", "geometry"]]
+for name, g in wet[wet.name.notna() & (wet.name != "")].groupby("name"):
+    around = shapely.union_all(g.buffer(1000).values)       # lakes with the same name are different lakes, unless they lie less than 2 km apart
+    for part in getattr(around, "geoms", [around]):
+        here = [p for p in g.geometry if p.intersects(part)]
+        big = max((q for p in here for q in getattr(p, "geoms", [p])), key=lambda p: p.area)
         q = lonlat(big.representative_point())
-        label("water", name, (q.x, q.y), round(1000-min(990, math.sqrt(g.geometry.area)/3)), z=0)
+        label("water", name, (q.x, q.y), round(1000-min(990, math.sqrt(sum(p.area for p in here))/3)), z=0)
 pk = layer("parks")
 if "name" in pk:
     for (kind, name), g in pk[pk.name.notna() & (pk.name != "")].dissolve(["kind", "name"]).iterrows():

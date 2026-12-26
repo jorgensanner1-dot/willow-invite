@@ -1,9 +1,10 @@
 """Pack the map tiles into JSON files of about 1 MB: one array, one record per line, ["z/x/y","base64 of the tile"].
 
 usage: pack.py <tiles folder> <data folder>
-<tiles folder>/<theme>/<z>/<x>_<y>.<ext>  ->  <data folder>/tiles/<theme>-<nn>.json  and  <data folder>/tiles.json (which tile is in which pack)
+<tiles folder>/<theme>/<z>/<x>_<y>.<ext>  ->  <data folder>/tiles/<theme>-<nn>-<mark>.json  and  <data folder>/tiles.json (which tile is in which pack)
+The mark comes from the content: a pack that has changed gets another name, so an old copy in a browser's store is never used by mistake.
 """
-import base64, json, math, os, sys
+import base64, hashlib, json, math, os, sys
 
 SRC, DST = sys.argv[1], sys.argv[2]
 THEMES = {"dem": 780, "relief": 700, "rem": 700, "vec": 560, "aerial": 800}      # raw KB per pack
@@ -58,15 +59,15 @@ for theme, kb in THEMES.items():
         packs.append(cur)
     rows = []
     for n, p in enumerate(packs):
-        name = f"{theme}-{n:02d}.json"
         lines = ['["%d/%d/%d","%s"]' % (z, x, y, base64.b64encode(open(path, "rb").read()).decode()) for z, x, y, path, _ in p]
         text = "[\n"+",\n".join(lines)+"\n]\n"
-        open(os.path.join(out, name), "w").write(text)
+        mark = hashlib.sha256(text.encode()).hexdigest()[:6]
+        open(os.path.join(out, f"{theme}-{n:02d}-{mark}.json"), "w").write(text)
         total += len(text)
         by_zoom = {}
         for z, x, y, *_ in p:
             by_zoom.setdefault(z, []).append(f"{x}_{y}")
-        rows.append([len(text), {str(z): " ".join(v) for z, v in by_zoom.items()}])
+        rows.append([len(text), {str(z): " ".join(v) for z, v in by_zoom.items()}, mark])
     index[theme] = rows
     print(theme, len(tiles), "tiles", len(packs), "packs", round(sum(r[0] for r in rows)/1e6, 1), "MB")
 json.dump(index, open(os.path.join(DST, "tiles.json"), "w"), separators=(",", ":"))

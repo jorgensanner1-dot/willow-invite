@@ -1,6 +1,7 @@
 // High water: raises the river in the 3D model and shows what it covers.
 import { $, el, icon, number, still, ticks } from './dom.js';
-import { C, rgba } from './style.js';
+import { colors, rgba } from './style.js';
+import { isDark } from './look.js';
 
 let on = false, map, app, data, feet = 0, timer = 0;
 
@@ -11,7 +12,7 @@ export function openWater(m, a) {
   [map, app, data] = [m, a, a.data.flood];
   on = true;
   const top = data.top, panel = $('water');
-  const title = el('h2', {}), words = el('p', {}), range = el('input', { type: 'range', min: 0, max: top, step: 0.5, value: 0, 'aria-label': 'Feet above the usual low water', style: '--fill:' + C.waterText,
+  const title = el('h2', {}), words = el('p', {}), range = el('input', { type: 'range', min: 0, max: top, step: 0.5, value: 0, 'aria-label': 'Feet above the usual low water', style: '--fill:var(--blue)',
     oninput: () => { clearInterval(timer); set(+range.value); } });
   const set = v => {
     feet = v;
@@ -50,9 +51,12 @@ function say(v) {
   return Math.abs(v - m.ft) <= 0.75 ? m.words : m.over;
 }
 
+/** After a change between light and dark. */
+export function repaintWater() { if (on) paint(feet); }
+
 function paint(ft) {
-  const m = ft * 0.3048, edge = 0.12;
-  const deep = rgba('#4F8596', 0.86), mid = rgba('#79A9B6', 0.8), thin = rgba('#9FC3C9', 0.78), none = rgba('#9FC3C9', 0);
+  const m = ft * 0.3048, edge = 0.12, C = colors(isDark());
+  const deep = rgba(C.floodDeep, 0.86), mid = rgba(C.floodMid, 0.8), thin = rgba(C.floodThin, 0.78), none = rgba(C.floodThin, 0);
   // the picture stores the height of the ground above the river, so ground lower than the raised level is under water
   const stops = m < 0.2 ? [0, none, 1, none]
     : [0, deep, ...(m > 4.5 ? [m - 4.2, deep, m - 1.8, mid] : [Math.max(0.05, m * 0.5), mid]), m - 0.05, thin, m + edge, none];

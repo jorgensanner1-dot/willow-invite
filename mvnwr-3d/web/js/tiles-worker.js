@@ -4,14 +4,13 @@
 'use strict';
 
 const SIZE = 512;
-const DEM_BASE = 100, DEM_STEP = 0.25;           // metres = red * 64 + green * 0.25 + 100
 const SHADE = [92, 78, 60];                      // colour of the shaded side of the hills
 const JOBS_AT_ONCE = 4;                          // pictures being made at the same time
 const LOADS_AT_ONCE = 6;                         // packs being downloaded at the same time
 const PACKS_KEPT = 30;
 const SILENCE = 20000;                           // a download without a single new byte for this long is started again
 
-const where = {};                                // theme -> Map('z/x/y' -> pack number)
+const where = {};                                // theme -> Map('z/x/y' -> name of the pack)
 const packs = new Map();                         // pack name -> Promise(Map(key -> base64)), least recently used first
 const decoded = new Map();                       // small store of decoded larger tiles
 const jobs = new Map();                          // id -> a tile that was asked for and not cancelled
@@ -23,20 +22,21 @@ self.onmessage = ({ data: m }) => {
     base = m.base;
     for (const [theme, rows] of Object.entries(m.index)) {
       const map = where[theme] = new Map();
-      rows.forEach(([, zooms], n) => {
+      rows.forEach(([, zooms, mark], n) => {
+        const name = theme + '-' + String(n).padStart(2, '0') + '-' + mark;
         for (const [z, list] of Object.entries(zooms)) {
-          for (const xy of list.split(' ')) map.set(z + '/' + xy.replace('_', '/'), n);
+          for (const xy of list.split(' ')) map.set(z + '/' + xy.replace('_', '/'), name);
         }
       });
     }
     setShade(1);
   } else if (m.type === 'tile') {
     jobs.set(m.id, m);
-    const t = m.theme === 'vec' ? { key: m.z + '/' + m.x + '/' + m.y } : nearest(m.theme, m.z, m.x, m.y);
-    const n = t ? where[m.theme] && where[m.theme].get(t.key) : undefined;
+    const t = m.theme === 'vec' ? { theme: 'vec', key: m.z + '/' + m.x + '/' + m.y } : nearest(m.theme, m.z, m.x, m.y);
     const ready = () => { if (jobs.has(m.id)) { queue.push(m); next(); } };
-    if (n === undefined) ready();
-    else pack(m.pack = packName(m.theme, n)).then(ready, e => done(m, { error: String(e && e.message || e) }));
+    m.pack = t && where[t.theme] && where[t.theme].get(t.key);
+    if (m.pack) pack(m.pack).then(ready, e => done(m, { error: String(e && e.message || e) }));
+    else ready();
   } else if (m.type === 'cancel') {
     jobs.delete(m.id);
   } else if (m.type === 'preload') {
@@ -143,8 +143,6 @@ async function download(name, onBytes) {
   }
 }
 
-const packName = (theme, n) => theme + '-' + String(n).padStart(2, '0');
-
 function bytes(b64) {
   if (Uint8Array.fromBase64) return Uint8Array.fromBase64(b64);
   const s = atob(b64), a = new Uint8Array(s.length);
@@ -153,19 +151,19 @@ function bytes(b64) {
 }
 
 async function read(theme, key) {
-  const n = where[theme] && where[theme].get(key);
-  if (n === undefined) return null;
-  const s = (await pack(packName(theme, n))).get(key);
+  const name = where[theme] && where[theme].get(key);
+  if (!name) return null;
+  const s = (await pack(name)).get(key);
   return s ? bytes(s) : null;
 }
 
-/** The tile itself, or the nearest larger tile that covers it. */
+/** The tile itself, or the nearest larger tile that covers it. The spring photos go on with the summer photos where they end. */
 function nearest(theme, z, x, y) {
   for (let d = 0; z - d >= 0; d++) {
     const key = (z - d) + '/' + (x >> d) + '/' + (y >> d);
-    if (where[theme] && where[theme].has(key)) return { key, d };
+    if (where[theme] && where[theme].has(key)) return { theme, key, d };
   }
-  return null;
+  return theme === 'spring' ? nearest('aerial', z, x, y) : null;
 }
 
 // ---------- pictures ----------
@@ -178,7 +176,7 @@ async function make(theme, z, x, y) {
   if (theme === 'dem') return ground(z, x, y);
   if (theme === 'rem') return aboveRiver(z, x, y);
   if (theme === 'relief') return relief(z, x, y);
-  return photo(z, x, y);
+  return photo(theme, z, x, y);
 }
 
 const picture = (b, options) => createImageBitmap(new Blob([b]), options);
@@ -201,7 +199,7 @@ async function kept(id, build) {
 /** Draw the part of a larger picture that this tile covers. */
 async function cut(theme, key, d, x, y, how) {
   const im = await kept(theme + key, async () => picture(await read(theme, key), how));
-  const c = new OffscreenCanvas(SIZE, SIZE), g = c.getContext('2d', { willReadFrequently: theme !== 'aerial' });
+  const c = new OffscreenCanvas(SIZE, SIZE), g = c.getContext('2d', { willReadFrequently: theme === 'relief' });
   const n = SIZE / 2 ** d, k = 2 ** d;
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'medium';
@@ -209,11 +207,11 @@ async function cut(theme, key, d, x, y, how) {
   return c;
 }
 
-async function photo(z, x, y) {
-  const t = nearest('aerial', z, x, y);
+async function photo(theme, z, x, y) {
+  const t = nearest(theme, z, x, y);
   if (!t) return blank([112, 120, 98, 255]);
-  if (t.d === 0) return picture(await read('aerial', t.key));
-  return (await cut('aerial', t.key, t.d, x, y)).transferToImageBitmap();
+  if (t.d === 0) return picture(await read(t.theme, t.key));
+  return (await cut(t.theme, t.key, t.d, x, y)).transferToImageBitmap();
 }
 
 function setShade(strength) {
@@ -244,19 +242,19 @@ async function pixels(theme, key) {
   return g.getImageData(0, 0, SIZE, SIZE).data;
 }
 
-/** Heights of the ground. A missing tile is worked out from a larger one, point by point. */
+/** Heights of the ground: metres = red * 64 + green / 4 + blue / 1024 + 100. A missing tile is worked out from a larger one, point by point. */
 async function ground(z, x, y) {
   const t = nearest('dem', z, x, y);
   if (!t) return blank([2, 88, 0, 255]);         // 250 m, about the level of the prairie
   if (t.d === 0) return picture(await read('dem', t.key), EXACT);
   const src = await kept('h' + t.key, async () => {
     const p = await pixels('dem', t.key), h = new Float32Array(SIZE * SIZE);
-    for (let i = 0; i < h.length; i++) h[i] = p[i * 4] * 256 + p[i * 4 + 1];
+    for (let i = 0; i < h.length; i++) h[i] = p[i * 4] * 256 + p[i * 4 + 1] + p[i * 4 + 2] / 256;
     return h;
   });
   return createImageBitmap(stretch(src, t.d, x, y, (p, i, v) => {
-    const q = Math.round(v);
-    p[i] = q >> 8; p[i + 1] = q & 255;
+    const q = Math.round(v * 256);
+    p[i] = q >> 16; p[i + 1] = q >> 8 & 255; p[i + 2] = q & 255;
   }), EXACT);
 }
 
