@@ -1,7 +1,7 @@
 // Starts the app and connects the map, the buttons and the sheet.
 import { Map as View, LngLat, Marker } from '../vendor/maplibre-gl.mjs';
 import { startTiles, preload, packsFor, sizeOf, finest } from './tiles.js';
-import { makeStyle, colors, recolor, GROUP, empty } from './style.js';
+import { makeStyle, colors, recolor, GROUP, SHARP, empty } from './style.js';
 import { addSigns } from './signs.js';
 import { isDark, setLook, whenLookChanges } from './look.js';
 import { $, el, svg, clamp, note, number, still, wide } from './dom.js';
@@ -14,12 +14,12 @@ import { COVER_RIVER } from './cover-river.js';
 
 const IN_ANDROID_APP = /MVNWRApp\//.test(navigator.userAgent);
 const AREA = [[-94.09, 44.52, -93.0, 44.925], [-93.32, 44.9, -93.02, 45.11]];      // the middle of the screen stays inside these
-const NEAREST = 19.4, FARTHEST = 8.2, STEEPEST = 78;
+const NEAREST = 19, FARTHEST = 8.2, STEEPEST = 78;
 
 let map, data, views;
 const settings = {
   ground: 'map', rise: 2.5, look: 'auto',
-  show: { units: true, approved: false, hunting: false, trails: true, places: true, parks: true, roads: true, names: true },
+  show: { units: true, approved: false, hunting: false, trails: true, places: true, parks: true, roads: true, buildings: true, names: true },
 };
 
 /** The whole valley: away from the viewer on an upright screen, from left to right on one that is wider than high. */
@@ -63,7 +63,7 @@ async function start(kept) {
   if (!finest(settings.ground)) settings.ground = 'map';
   const home = valley(), first = view || home;
   const [lon, lat] = first.center, z = Math.floor(first.zoom), r = Math.max(0.006, 0.42 * 2 ** (9.75 - first.zoom));
-  const box = [lon - r, lat - r * 0.7, lon + r, lat + r * 0.7], picture = settings.ground === 'map' ? 'relief' : settings.ground, p = Math.min(finest(picture), Math.round(first.zoom + 1));
+  const box = [lon - r, lat - r * 0.7, lon + r, lat + r * 0.7], picture = settings.ground === 'map' ? 'relief' : settings.ground, p = Math.min(finest(picture), Math.round(first.zoom + (SHARP ? 1.58 : 0.42)));
   const names = [...packsFor(['dem'], [z - 3, z - 2, z - 1, z], box), ...packsFor(['rem', 'vec'], [z - 1, z, z + 1], box), ...packsFor([picture], [p - 2, p - 1, p], box)];
   size = sizeOf(names);
   const looking = setInterval(sayProgress, 1500);
@@ -85,7 +85,7 @@ async function start(kept) {
     ...(view || { ...home, zoom: home.zoom - 0.7, pitch: 40, bearing: home.bearing - 37 }),
     minZoom: FARTHEST, maxZoom: NEAREST, maxPitch: STEEPEST,
     pixelRatio: sharpness = Math.min(window.devicePixelRatio || 1, 3.5),
-    maxTileCacheSize: 36, fadeDuration: 180, attributionControl: false, renderWorldCopies: false,
+    maxTileCacheSize: 24, fadeDuration: 180, attributionControl: false, renderWorldCopies: false,
     transformConstrain: keepInside,
   });
   map.touchZoomRotate.enableRotation();
@@ -122,6 +122,22 @@ async function start(kept) {
   else map.easeTo({ ...home, duration: 3600, easing: t => 1 - (1 - t) ** 3, essential: false });
 }
 
+/**
+ * The library lays the map over the ground as pictures with two points for each page pixel. A phone's screen has about three, so here it is three.
+ * There is no official setting for this; the library is part of the app, so its inner parts do not change by surprise.
+ */
+let points = SHARP ? 3 : 2;
+function sharpen() {
+  const drape = map.painter && map.painter.renderToTexture;
+  if (!drape || !map.terrain) return;
+  map.terrain.qualityFactor = points;
+  drape.rttSize = map.terrain.tileManager.tileSize * points;
+}
+function setGroundHeight(v) {
+  map.setTerrain({ source: 'dem', exaggeration: v });
+  sharpen();
+}
+
 // The map is drawn with every point that the screen has. On a phone that gets too slow with that, it is drawn a little less finely.
 let sharpness = 1;
 function watchSpeed() {
@@ -132,7 +148,11 @@ function watchSpeed() {
     if (!map.isMoving() || took > 300) return;                                       // it has only just begun to move, or it was waiting
     time += took;
     if (++frames < 90) return;
-    if (time / frames > 48 && sharpness > 1.5) map.setPixelRatio(sharpness = Math.max(1.5, sharpness * 0.75));
+    if (time / frames > 48 && sharpness > 1.5) {
+      map.setPixelRatio(sharpness = Math.max(1.5, sharpness * 0.75));
+      points = 2;
+      sharpen();
+    }
     frames = time = 0;
   });
 }
@@ -148,7 +168,7 @@ function explainLoss() {
 function rebuildGround() {
   try {
     map.setTerrain(null);
-    map.setTerrain({ source: 'dem', exaggeration: settings.rise });
+    setGroundHeight(settings.rise);
   } catch {                                                                         // the map style is still being read
     map.once('style.load', rebuildGround);
   }
@@ -169,6 +189,7 @@ const openPanel = () => [$('player'), $('water')].find(n => !n.hidden);
 const app = {
   settings,
   get data() { return data; },
+  has: theme => finest(theme) > 0,
 
   padding() {
     const c = covered(), panel = !sheetOpen() && openPanel();
@@ -215,7 +236,7 @@ const app = {
   },
   setRise(v) {
     settings.rise = v;
-    map.setTerrain({ source: 'dem', exaggeration: v });
+    setGroundHeight(v);
     remember();
   },
 
@@ -422,6 +443,7 @@ function applyGround() {
   for (const id of ['relief', 'valley', 'marsh', 'water', 'water-line']) visible(id, !photo);
   visible('units-fill', !photo && settings.show.units);
   visible('parks-fill', !photo && settings.show.parks);
+  visible('buildings', !photo && settings.show.buildings);
   map.setPaintProperty('units-line', 'line-color', photo ? C.photo.units : C.refugeLine);
   // over a photo the drawn lines step back on the way in, so that the real roads, paths and shores can be seen
   const less = (...stops) => ['interpolate', ['linear'], ['zoom'], ...stops];
@@ -439,7 +461,7 @@ function applyGround() {
 function applyShown(key) {
   const photo = settings.ground !== 'map';
   for (const id of GROUP[key]) {
-    const on = settings.show[key] && !(photo && (id === 'units-fill' || id === 'parks-fill'));
+    const on = settings.show[key] && !(photo && (id === 'units-fill' || id === 'parks-fill' || id === 'buildings'));
     map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   }
 }
@@ -447,7 +469,8 @@ function applyShown(key) {
 function applyAll() {
   for (const key of Object.keys(settings.show)) applyShown(key);
   applyGround();
-  if (settings.rise !== 2.5) map.setTerrain({ source: 'dem', exaggeration: settings.rise });
+  if (settings.rise !== 2.5) setGroundHeight(settings.rise);
+  else sharpen();
 }
 
 function remembered() {

@@ -272,11 +272,11 @@ export function makeViews(app) {
       build() {
         const s = app.settings;
         const choice = el('div', { class: 'choice', role: 'group', 'aria-label': 'What the ground shows' }, [
-          ['map', 'img/choice-map.webp', 'Map', 'as on the printed wall map'], ['aerial', 'img/choice-photo.webp', 'Aerial photo', 'taken in summer 2025'],
-        ].map(([k, src, name, words]) => el('button', { type: 'button', 'aria-pressed': String(s.ground === k), onclick: async e => {
+          ['map', 'img/choice-map.webp', 'Map', 'like the wall map'], ['aerial', 'img/choice-photo.webp', 'Summer', 'photo from 2025'], ['spring', 'img/choice-spring.webp', 'Spring', 'photo from 2025, the sharpest'],
+        ].filter(([k]) => k === 'map' || app.has(k)).map(([k, src, name, words]) => el('button', { type: 'button', 'aria-pressed': String(s.ground === k), onclick: async e => {
           const button = e.currentTarget;
           if (await app.setGround(k)) for (const b of choice.children) b.setAttribute('aria-pressed', String(b === button));
-        } }, el('img', { src, alt: '', width: 320, height: 148 }), el('span', {}, name, el('small', {}, words)))));
+        } }, el('img', { src, alt: '', width: 400, height: 244 }), el('span', {}, name, el('small', {}, words)))));
         const looks = el('div', { class: 'three', role: 'group', 'aria-label': 'Colors' }, [['auto', 'As on the phone'], ['light', 'Light'], ['dark', 'Dark']].map(([k, name]) =>
           el('button', { type: 'button', 'aria-pressed': String(s.look === k), onclick: e => {
             app.setLook(k);
@@ -300,7 +300,7 @@ export function makeViews(app) {
         return el('div', {}, choice, el('h3', {}, 'Colors'), looks, el('h3', {}, 'On the map'),
           flip('units', 'Refuge land', 'all 13 units'), flip('approved', 'Approved boundary', 'land the refuge is allowed to buy from willing owners; most of it is private'),
           flip('hunting', 'Hunting areas', el('span', { class: 'legend' }, [['--hunt-open', 'open to the public'], ['--hunt-special', 'special hunts only']].map(([color, name]) => el('span', {}, el('i', { style: 'background:var(' + color + ')' }), name)))),
-          flip('trails', 'Trails'), flip('places', 'Parking, visitor centers and sights'), flip('parks', 'State and regional parks'), flip('roads', 'Roads and railroads'), flip('names', 'Names of towns, lakes and streams'),
+          flip('trails', 'Trails'), flip('places', 'Parking, visitor centers and sights'), flip('parks', 'State and regional parks'), flip('roads', 'Roads and railroads'), flip('buildings', 'Buildings', 'on the drawn map, at their real height'), flip('names', 'Names of towns, lakes and streams'),
           el('h3', {}, 'Height of the hills'), range, say,
           el('h3', {}, 'About'), el('ul', { class: 'rows' }, row({ path: ABOUT, name: 'About the refuge and this map', detail: 'rules, sources, and what to check before you go', go: () => app.openAbout() })));
       },

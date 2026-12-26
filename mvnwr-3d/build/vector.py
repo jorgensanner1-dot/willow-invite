@@ -6,7 +6,9 @@ The 2.49 package of Ubuntu 24.04 writes nearly empty tiles when a feature carrie
 """
 import json, os, shutil, subprocess, sys
 import geopandas as gpd
+import numpy as np
 import pandas as pd
+import shapely
 
 SRC, WORK, OUT = sys.argv[1:4]
 os.makedirs(WORK, exist_ok=True)
@@ -24,6 +26,32 @@ def apart(a, b, metres=25):
     g["geometry"] = g.geometry.difference(near)
     g = g[~g.geometry.is_empty].explode(index_parts=False)
     return g[g.length > 60].to_crs(4326)
+
+
+def soften(geom):
+    """Rounds the corners of shores that were drawn with long straight sides. No point moves farther than about 7 metres."""
+    def ring(c):
+        c = np.asarray(c)[:-1, :2]
+        for most in (14, 6, 3):                                 # cuts every corner off, a quarter of each side or this many metres
+            d = np.roll(c, -1, axis=0)-c
+            k = np.minimum(.25, most/np.maximum(np.hypot(*d.T), 1e-6))[:, None]
+            c = np.stack([c+d*k, c+d*(1-k)], axis=1).reshape(-1, 2)
+        return c
+    out = []
+    for p in getattr(geom, "geoms", [geom]):
+        sides = sum(len(r.coords)-1 for r in (p.exterior, *p.interiors))
+        if p.length/sides > 8:                                  # finely drawn shores stay as they are
+            p = shapely.Polygon(ring(p.exterior.coords), [ring(r.coords) for r in p.interiors]).simplify(.3).buffer(0)
+        out += getattr(p, "geoms", [p])
+    return shapely.MultiPolygon([p for p in out if p.area > 1])
+
+
+def shores():
+    """Lakes, rivers and marshes with round corners. A marsh goes on under the lakes that touch it, so that no gap opens between the two."""
+    w, m = read("water").to_crs(26915), read("marsh").to_crs(26915)
+    under = [shapely.union_all([g, *w.geometry.iloc[w.sindex.query(g.buffer(2), predicate="intersects")]]) for g in m.geometry]
+    w["geometry"], m["geometry"] = [soften(g) for g in w.geometry], [soften(g) for g in under]
+    return w.to_crs(4326), m.to_crs(4326)
 
 
 def slug(s):
@@ -46,8 +74,9 @@ def add(name, g, cols, z):
 
 
 road_zoom = {"fwy_i": 6, "fwy": 6, "hwy": 7, "ramp": 12, "county": 10, "sec": 11, "local": 13}
-add("water", read("water"), {"k": "kind", "n": "name"}, lambda r: 6 if r.kind == "river" or (r.get("acres") or 0) > 120 else 9 if (r.get("acres") or 0) > 25 else 11)
-add("marsh", read("marsh"), {}, 11)
+water, marsh = shores()
+add("water", water, {"k": "kind", "n": "name"}, lambda r: 6 if r.kind == "river" or (r.get("acres") or 0) > 120 else 9 if (r.get("acres") or 0) > 25 else 11)
+add("marsh", marsh, {}, 11)
 add("streams", read("streams"), {"n": "name", "r": "rank"}, lambda r: 9 if r["rank"] == 1 else 11 if r["rank"] == 2 else 12)
 add("parks", read("parks"), {"k": "kind", "n": "name"}, 7)
 add("units", read("units", layer="status"), {"u": lambda r: slug(r.unit), "s": "status"}, 6)
@@ -63,6 +92,8 @@ add("rails", read("rails"), {}, 10)
 add("runways", read("runways"), {}, 10)
 add("counties", read("counties", layer="lines") if os.path.exists(os.path.join(SRC, "counties.gpkg")) else None, {}, 6)
 
+add("buildings", read("buildings"), {"h": "h", "b": lambda r: r.base or None, "r": lambda r: 1 if r.refuge else None}, lambda r: 13 if r.big else 14)       # height, lower edge of a water tower's tank, building of the refuge
+
 args = []
 for name, g in layers.items():
     p = os.path.join(WORK, name+".geojsonl")
@@ -76,7 +107,7 @@ for name, g in layers.items():
 tmp = os.path.join(WORK, "vec")
 shutil.rmtree(tmp, ignore_errors=True)
 subprocess.run([os.environ.get("TIPPECANOE", "tippecanoe"), "-q", "-f", "-e", tmp, "-Z6", "-z14", "--no-tile-compression", "--no-tile-size-limit", "--no-feature-limit",
-                "--simplification=3", "--no-tiny-polygon-reduction", "--buffer=6", "--detect-shared-borders", *args], check=True)
+                "--full-detail=13", "--simplify-only-low-zooms", "--simplification=3", "--no-tiny-polygon-reduction", "--buffer=6", "--detect-shared-borders", *args], check=True)
 dst = os.path.join(OUT, "vec")
 shutil.rmtree(dst, ignore_errors=True)
 n = size = 0

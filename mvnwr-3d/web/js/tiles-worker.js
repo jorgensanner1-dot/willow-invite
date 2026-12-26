@@ -11,7 +11,7 @@ const PACKS_KEPT = 30;
 const SILENCE = 20000;                           // a download without a single new byte for this long is started again
 
 const where = {};                                // theme -> Map('z/x/y' -> name of the pack)
-const packs = new Map();                         // pack name -> Promise(Map(key -> base64)), least recently used first
+const packs = new Map();                         // pack name -> Promise(Map(key -> tile as text)), least recently used first
 const decoded = new Map();                       // small store of decoded larger tiles
 const jobs = new Map();                          // id -> a tile that was asked for and not cancelled
 const queue = [], line = [];                     // tiles whose pack is here; packs that wait for their turn
@@ -22,21 +22,18 @@ self.onmessage = ({ data: m }) => {
     base = m.base;
     for (const [theme, rows] of Object.entries(m.index)) {
       const map = where[theme] = new Map();
-      rows.forEach(([, zooms, mark], n) => {
-        const name = theme + '-' + String(n).padStart(2, '0') + '-' + mark;
+      for (const [, zooms, mark] of rows) {
+        const name = theme + '-' + mark;
         for (const [z, list] of Object.entries(zooms)) {
           for (const xy of list.split(' ')) map.set(z + '/' + xy.replace('_', '/'), name);
         }
-      });
+      }
     }
     setShade(1);
   } else if (m.type === 'tile') {
     jobs.set(m.id, m);
-    const t = m.theme === 'vec' ? { theme: 'vec', key: m.z + '/' + m.x + '/' + m.y } : nearest(m.theme, m.z, m.x, m.y);
-    const ready = () => { if (jobs.has(m.id)) { queue.push(m); next(); } };
-    m.pack = t && where[t.theme] && where[t.theme].get(t.key);
-    if (m.pack) pack(m.pack).then(ready, e => done(m, { error: String(e && e.message || e) }));
-    else ready();
+    m.packs = m.theme === 'vec' ? new Set([where.vec.get(m.z + '/' + m.x + '/' + m.y)].filter(Boolean)) : sources(m.theme, m.z, m.x, m.y);
+    Promise.all([...m.packs].map(name => pack(name))).then(() => { if (jobs.has(m.id)) { queue.push(m); next(); } }, e => done(m, { error: String(e && e.message || e) }));
   } else if (m.type === 'cancel') {
     jobs.delete(m.id);
   } else if (m.type === 'preload') {
@@ -89,7 +86,7 @@ function pack(name, onBytes) {
 function startLoads() {
   while (loading < LOADS_AT_ONCE && line.length) {
     const { name, onBytes, yes, no } = line.pop();
-    if (!onBytes && ![...jobs.values()].some(j => j.pack === name)) {                // the person has moved on
+    if (!onBytes && ![...jobs.values()].some(j => j.packs.has(name))) {              // the person has moved on
       packs.delete(name);
       no(new Error('No longer needed'));
       continue;
@@ -143,11 +140,18 @@ async function download(name, onBytes) {
   }
 }
 
-function bytes(b64) {
-  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(b64);
-  const s = atob(b64), a = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
-  return a;
+const VALUE = new Uint8Array(128);
+'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~'.split('').forEach((c, i) => { VALUE[c.charCodeAt(0)] = i; });
+
+/** A tile is written as text, five letters for every four bytes (base85, see build/pack.py). */
+function bytes(text) {
+  const n = text.length, short = (5 - n % 5) % 5, a = new Uint8Array(Math.ceil(n / 5) * 4);
+  for (let i = 0, o = 0; i < n; i += 5, o += 4) {
+    let v = 0;
+    for (let k = 0; k < 5; k++) v = v * 85 + (i + k < n ? VALUE[text.charCodeAt(i + k)] : 84);
+    a[o] = v / 16777216; a[o + 1] = v >>> 16; a[o + 2] = v >>> 8; a[o + 3] = v;
+  }
+  return short ? a.subarray(0, a.length - short) : a;
 }
 
 async function read(theme, key) {
@@ -166,12 +170,30 @@ function nearest(theme, z, x, y) {
   return theme === 'spring' ? nearest('aerial', z, x, y) : null;
 }
 
+/** The larger tiles next to the one that this tile is cut from, on the sides where this tile touches its border. */
+function beside(d, x, y) {
+  const k = 2 ** d, X = x >> d, Y = y >> d, list = [];
+  for (const j of [y % k ? 0 : -1, 0, (y + 1) % k ? 0 : 1]) {
+    for (const i of [x % k ? 0 : -1, 0, (x + 1) % k ? 0 : 1]) if ((i || j) && !list.some(q => q.i === i && q.j === j)) list.push({ i, j, x: X + i, y: Y + j });
+  }
+  return list;
+}
+
+/** The names of all packs that are needed to make a tile. */
+function sources(theme, z, x, y, names = new Set()) {
+  const t = nearest(theme, z, x, y);
+  if (!t) return names;
+  names.add(where[t.theme].get(t.key));
+  if (t.d && (theme === 'dem' || theme === 'rem')) for (const b of beside(t.d, x, y)) sources(theme, z - t.d, b.x, b.y, names);
+  return names;
+}
+
 // ---------- pictures ----------
 
 async function make(theme, z, x, y) {
   if (theme === 'vec') {
     const b = await read('vec', z + '/' + x + '/' + y);
-    return b ? b.buffer : new ArrayBuffer(0);
+    return b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer() : new ArrayBuffer(0);
   }
   if (theme === 'dem') return ground(z, x, y);
   if (theme === 'rem') return aboveRiver(z, x, y);
@@ -188,7 +210,7 @@ async function kept(id, build) {
   else p = build();
   decoded.set(id, p);
   p.catch(() => decoded.delete(id));
-  while (decoded.size > 14) {
+  while (decoded.size > 40) {
     const k = decoded.keys().next().value, old = decoded.get(k);
     decoded.delete(k);
     old.then(v => v.close && setTimeout(() => v.close(), 4000), () => {});
@@ -242,52 +264,72 @@ async function pixels(theme, key) {
   return g.getImageData(0, 0, SIZE, SIZE).data;
 }
 
-/** Heights of the ground: metres = red * 64 + green / 4 + blue / 1024 + 100. A missing tile is worked out from a larger one, point by point. */
+const HEIGHT = (p, i) => p[i] * 256 + p[i + 1] + p[i + 2] / 256;                 // quarter metres above 100 m
+const TENTHS = (p, i) => p[i];                                                   // tenths of a metre above the river
+
+/**
+ * The numbers of one tile: from its own file, or worked out point by point from the nearest larger tile; null where there is none.
+ * At the border of the larger tile the next point comes from the tile beside it, so that the ground has no steps there.
+ */
+async function numbers(theme, z, x, y, value) {
+  const t = nearest(theme, z, x, y);
+  if (!t) return null;
+  return kept('n' + theme + z + '/' + x + '/' + y, async () => {
+    const h = new Float32Array(SIZE * SIZE);
+    if (t.d === 0) {
+      const p = await pixels(theme, t.key);
+      for (let i = 0; i < h.length; i++) h[i] = value(p, i * 4);
+      return h;
+    }
+    const k = 2 ** t.d, n = SIZE / k, Z = z - t.d, W = SIZE + 2, a = new Float32Array(W * W);
+    const own = await numbers(theme, Z, x >> t.d, y >> t.d, value);
+    for (let r = 0; r < SIZE; r++) {                                              // the larger tile with one more point on every side
+      a.set(own.subarray(r * SIZE, (r + 1) * SIZE), (r + 1) * W + 1);
+      a[(r + 1) * W] = own[r * SIZE];
+      a[(r + 2) * W - 1] = own[(r + 1) * SIZE - 1];
+    }
+    a.copyWithin(0, W, 2 * W);
+    a.copyWithin((W - 1) * W, (W - 2) * W, (W - 1) * W);
+    for (const { i, j, x: X, y: Y } of beside(t.d, x, y)) {
+      const b = await numbers(theme, Z, X, Y, value);
+      if (!b) continue;
+      const c = i < 0 ? SIZE - 1 : 0, r = j < 0 ? SIZE - 1 : 0, C = i < 0 ? 0 : W - 1, R = j < 0 ? 0 : W - 1;
+      if (i && j) a[R * W + C] = b[r * SIZE + c];
+      else if (i) for (let m = 0; m < SIZE; m++) a[(m + 1) * W + C] = b[m * SIZE + c];
+      else a.set(b.subarray(r * SIZE, (r + 1) * SIZE), R * W + 1);
+    }
+    const x0 = (x % k) * n, y0 = (y % k) * n;
+    for (let j = 0, i = 0; j < SIZE; j++) {
+      const v = y0 + (j + 0.5) / k + 0.5, r = Math.floor(v), fy = v - r;
+      for (let c = 0; c < SIZE; c++, i++) {
+        const u = x0 + (c + 0.5) / k + 0.5, q = Math.floor(u), fx = u - q, o = r * W + q;
+        h[i] = (a[o] * (1 - fx) + a[o + 1] * fx) * (1 - fy) + (a[o + W] * (1 - fx) + a[o + W + 1] * fx) * fy;
+      }
+    }
+    return h;
+  });
+}
+
+/** Heights of the ground: metres = red * 64 + green / 4 + blue / 1024 + 100. */
 async function ground(z, x, y) {
   const t = nearest('dem', z, x, y);
   if (!t) return blank([2, 88, 0, 255]);         // 250 m, about the level of the prairie
   if (t.d === 0) return picture(await read('dem', t.key), EXACT);
-  const src = await kept('h' + t.key, async () => {
-    const p = await pixels('dem', t.key), h = new Float32Array(SIZE * SIZE);
-    for (let i = 0; i < h.length; i++) h[i] = p[i * 4] * 256 + p[i * 4 + 1] + p[i * 4 + 2] / 256;
-    return h;
-  });
-  return createImageBitmap(stretch(src, t.d, x, y, (p, i, v) => {
-    const q = Math.round(v * 256);
-    p[i] = q >> 16; p[i + 1] = q >> 8 & 255; p[i + 2] = q & 255;
-  }), EXACT);
+  const h = await numbers('dem', z, x, y, HEIGHT), im = new ImageData(SIZE, SIZE), p = im.data;
+  for (let i = 0, o = 0; i < h.length; i++, o += 4) {
+    const q = Math.round(h[i] * 256);
+    p[o] = q >> 16; p[o + 1] = q >> 8 & 255; p[o + 2] = q & 255; p[o + 3] = 255;
+  }
+  return createImageBitmap(im, EXACT);
 }
 
 /** Height above the river, tenths of a metre; places far above the river have no tile. */
 async function aboveRiver(z, x, y) {
   const t = nearest('rem', z, x, y);
-  if (!t || t.d > 4) return blank([255, 0, 0, 255]);
-  if (t.d === 0) {
-    const p = await pixels('rem', t.key), im = new ImageData(SIZE, SIZE), q = im.data;
-    for (let i = 0; i < q.length; i += 4) { q[i] = p[i]; q[i + 3] = 255; }
-    return createImageBitmap(im, EXACT);
-  }
-  const src = await kept('r' + t.key, async () => {
-    const p = await pixels('rem', t.key), h = new Float32Array(SIZE * SIZE);
-    for (let i = 0; i < h.length; i++) h[i] = p[i * 4];
-    return h;
-  });
-  return createImageBitmap(stretch(src, t.d, x, y, (p, i, v) => { p[i] = Math.round(v); }), EXACT);
-}
-
-function stretch(src, d, x, y, put) {
-  const im = new ImageData(SIZE, SIZE), p = im.data, k = 2 ** d, n = SIZE / k;
-  const x0 = (x % k) * n, y0 = (y % k) * n, last = SIZE - 1;
-  for (let j = 0, i = 0; j < SIZE; j++) {
-    const v = Math.min(last, Math.max(0, y0 + (j + 0.5) / k - 0.5)), r = Math.min(last - 1, Math.floor(v)), fy = v - r;
-    for (let c = 0; c < SIZE; c++, i += 4) {
-      const u = Math.min(last, Math.max(0, x0 + (c + 0.5) / k - 0.5)), q = Math.min(last - 1, Math.floor(u)), fx = u - q;
-      const o = r * SIZE + q;
-      put(p, i, (src[o] * (1 - fx) + src[o + 1] * fx) * (1 - fy) + (src[o + SIZE] * (1 - fx) + src[o + SIZE + 1] * fx) * fy);
-      p[i + 3] = 255;
-    }
-  }
-  return im;
+  if (!t || t.d > 6) return blank([255, 0, 0, 255]);
+  const h = await numbers('rem', z, x, y, TENTHS), im = new ImageData(SIZE, SIZE), p = im.data;
+  for (let i = 0, o = 0; i < h.length; i++, o += 4) { p[o] = Math.round(h[i]); p[o + 3] = 255; }
+  return createImageBitmap(im, EXACT);
 }
 
 function blank(rgba) {

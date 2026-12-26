@@ -12,13 +12,13 @@ export function openWater(m, a) {
   [map, app, data] = [m, a, a.data.flood];
   on = true;
   const top = data.top, panel = $('water');
-  const title = el('h2', {}), words = el('p', {}), range = el('input', { type: 'range', min: 0, max: top, step: 0.5, value: 0, 'aria-label': 'Feet above the usual low water', style: '--fill:var(--blue)',
+  const title = el('h2', {}), words = el('p', {}), range = el('input', { type: 'range', min: 0, max: top, step: 0.5, value: 0, 'aria-label': 'Feet above the level of May 2022', style: '--fill:var(--blue)',
     oninput: () => { clearInterval(timer); set(+range.value); } });
   const set = v => {
     feet = v;
     range.value = v;
     range.style.setProperty('--at', v / top * 100 + '%');
-    title.textContent = v ? 'River ' + number(v, v % 1 ? 1 : 0) + ' ft higher' : 'River at its usual low level';
+    title.textContent = v ? 'River ' + number(v, v % 1 ? 1 : 0) + ' ft higher than in May 2022' : 'River as in May 2022';
     words.textContent = say(v);
     paint(v);
   };
@@ -47,7 +47,7 @@ export function openWater(m, a) {
 function say(v) {
   const near = data.marks.filter(m => m.ft > 0 && v >= m.ft - 0.75);
   const m = near[near.length - 1];
-  if (!m) return v ? 'Below flood stage at Savage' : 'Move the slider to raise it';
+  if (!m) return v ? 'Below flood stage at Savage' : data.zero;
   return Math.abs(v - m.ft) <= 0.75 ? m.words : m.over;
 }
 

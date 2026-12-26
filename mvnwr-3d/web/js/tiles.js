@@ -59,7 +59,7 @@ export const finest = theme => Math.max(0, ...(index[theme] || []).flatMap(([, z
 export function packsFor(themes, zooms, box) {
   const names = new Set();
   for (const theme of themes) {
-    (index[theme] || []).forEach(([, zoomList, mark], n) => {
+    for (const [, zoomList, mark] of index[theme] || []) {
       for (const z of zooms) {
         if (!zoomList[z]) continue;
         const k = 2 ** z;
@@ -67,12 +67,12 @@ export function packsFor(themes, zooms, box) {
         for (const xy of zoomList[z].split(' ')) {
           const [x, y] = xy.split('_');
           if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
-            names.add(theme + '-' + String(n).padStart(2, '0') + '-' + mark);
+            names.add(theme + '-' + mark);
             break;
           }
         }
       }
-    });
+    }
   }
   return [...names];
 }
@@ -86,8 +86,8 @@ const ty = (lat, k) => {
 export function sizeOf(names) {
   let n = 0;
   for (const name of names) {
-    const [theme, no] = name.split('-');
-    n += index[theme][+no][0];
+    const [theme, mark] = name.split('-');
+    n += index[theme].find(row => row[2] === mark)[0];
   }
   return n;
 }

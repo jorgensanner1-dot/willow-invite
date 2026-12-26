@@ -6,6 +6,7 @@ const LIGHT = {
   refuge: '#A9BE8B', refugeEase: '#C4D3A6', refugeLine: '#4D6B3C', refugeText: '#2C4424', approved: '#6E8B5A',
   state: '#D6DCB2', stateLine: '#8C9566', sna: '#DEDFBF', wma: '#E2E0C0', wmaLine: '#A9A877',
   regional: '#E8E5D1', regionalLine: '#9CA982', parkText: '#56663F', tribal: '#8A6F7E', tribalText: '#6B5363',
+  building: '#DCD1BD', buildingRefuge: '#C08A6C',
   runway: '#D9CFBC', local: '#D5C8B1', minor: '#CDBFA7', casing: '#9C8E7A',
   interstate: '#D7A77E', interstateCase: '#8E6B4F', us: '#E6C79A', usCase: '#9A8063', mn: '#FFFCF4', mnCase: '#8F7B63',
   rail: '#9D9384', trailRefuge: '#7A3E2C', trailState: '#B57A4A', trailRegional: '#A5684A',
@@ -24,6 +25,7 @@ const DARK = {
   refuge: '#4F6D41', refugeEase: '#485C39', refugeLine: '#A3C483', refugeText: '#DCECC6', approved: '#93B37B',
   state: '#4A553B', stateLine: '#8A966A', sna: '#4A5039', wma: '#4B4F38', wmaLine: '#7F8158',
   regional: '#444B37', regionalLine: '#7B8B64', parkText: '#BCCBA2', tribal: '#8E7383', tribalText: '#D0B6C5',
+  building: '#66675A', buildingRefuge: '#A9765A',
   runway: '#55564A', local: '#57574A', minor: '#6B6A5B', casing: '#1A1B14',
   interstate: '#B47C50', interstateCase: '#1C1812', us: '#9C835A', usCase: '#1C1A13', mn: '#7F7866', mnCase: '#1C1B15',
   rail: '#7E7766', trailRefuge: '#F3A588', trailState: '#D49F6C', trailRegional: '#C78F70',
@@ -37,6 +39,7 @@ const DARK = {
 };
 
 export const colors = dark => (dark ? DARK : LIGHT);
+export const SHARP = (window.devicePixelRatio || 1) > 1.4;                        // the screen of a phone
 
 const FONT = new URL('../fonts/', import.meta.url).href;
 export const SERIF = ['Garamond 600'], SERIF_ITALIC = ['Garamond Italic'], SANS = ['Sans'], SANS_BOLD = ['Sans Bold'];
@@ -52,6 +55,7 @@ export const GROUP = {
   hunting: ['hunting-fill', 'hunting-line'],
   parks: ['parks-fill', 'parks-line', 'park-names'],
   roads: ['runways', 'roads-local', 'roads-minor', 'rails', 'ramps-case', 'roads-case', 'ramps', 'roads', 'road-names', 'shields'],
+  buildings: ['buildings'],
   names: ['cities', 'townships', 'counties-names', 'water-names', 'stream-names'],
   places: ['places-small', 'landmarks', 'places'],
 };
@@ -59,7 +63,8 @@ export const GROUP = {
 /** `data` has the names, the river and the finest zoom level of each kind of tile; `C` is one of the two sets of colours. */
 export function makeStyle(data, C) {
   const picture = (theme, tileSize) => ({ type: 'raster', tiles: ['mv://' + theme + '/{z}/{x}/{y}'], tileSize, minzoom: 6, maxzoom: data.finest[theme] });
-  const fine = (window.devicePixelRatio || 1) > 1.4 ? 256 : 384;                  // the pictures have 512 points a side; a smaller size here brings the next finer ones
+  // The pictures have 512 points a side. A smaller size here brings the next finer ones, and for the ground also smaller cells (see sharpen() in app.js).
+  const fine = SHARP ? 171 : 384;
   const text = color => ({ 'text-color': color, 'text-halo-color': C.halo, 'text-halo-width': 1.5, 'text-halo-blur': 0.4 });
   const vec = (id, layer, more) => ({ id, source: 'vec', 'source-layer': layer, ...more });
   const roadWidth = k => zoom(
@@ -77,7 +82,7 @@ export function makeStyle(data, C) {
       'Sans Bold': FONT + 'sans-600.woff2',
     },
     sources: {
-      dem: { type: 'raster-dem', tiles: ['mv://dem/{z}/{x}/{y}'], tileSize: 512, minzoom: 6, maxzoom: data.finest.dem, encoding: 'custom', redFactor: 64, greenFactor: 0.25, blueFactor: 0.25 / 256, baseShift: -100 },
+      dem: { type: 'raster-dem', tiles: ['mv://dem/{z}/{x}/{y}'], tileSize: SHARP ? 256 : 512, minzoom: 6, maxzoom: data.finest.dem, encoding: 'custom', redFactor: 64, greenFactor: 0.25, blueFactor: 0.25 / 256, baseShift: -100 },
       rem: { type: 'raster-dem', tiles: ['mv://rem/{z}/{x}/{y}'], tileSize: 512, minzoom: 8, maxzoom: data.finest.rem, encoding: 'custom', redFactor: 0.1, greenFactor: 0, blueFactor: 0, baseShift: 0 },
       relief: picture('relief', fine),
       aerial: picture('aerial', fine),
@@ -94,6 +99,7 @@ export function makeStyle(data, C) {
       'atmosphere-blend': 0,
     },
     terrain: { source: 'dem', exaggeration: 2.5 },
+    light: { anchor: 'map', position: [1.3, 315, 48], color: '#ffffff', intensity: 0.32 },             // from the northwest, like the shading of the hills
     layers: [
       { id: 'paper', type: 'background', paint: { 'background-color': C.paper } },
       { id: 'valley', type: 'color-relief', source: 'rem', paint: {
@@ -108,11 +114,11 @@ export function makeStyle(data, C) {
       vec('hunting-fill', 'hunting', { type: 'fill', layout: { visibility: 'none' }, filter: is('a', 'open', 'special'), paint: {
         'fill-color': ['match', ['get', 'a'], 'open', C.huntOpen, C.huntSpecial], 'fill-opacity': 0.92, 'fill-antialias': false } }),
       vec('marsh', 'marsh', { type: 'fill', minzoom: 11, paint: { 'fill-color': C.marsh, 'fill-opacity': linear(11, 0.45, 13, 0.75), 'fill-antialias': false } }),
-      vec('water', 'water', { type: 'fill', paint: { 'fill-color': C.water, 'fill-antialias': false } }),
 
       { id: 'aerial', type: 'raster', source: 'aerial', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 200 } },
       ...(data.finest.spring ? [{ id: 'spring', type: 'raster', source: 'spring', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 200 } }] : []),
       { id: 'relief', type: 'raster', source: 'relief', paint: { 'raster-fade-duration': 0, 'raster-brightness-max': C.shade } },
+      vec('water', 'water', { type: 'fill', paint: { 'fill-color': C.water, 'fill-antialias': false } }),      // above the shading: water is flat
       { id: 'flood', type: 'color-relief', source: 'rem', layout: { visibility: 'none' }, paint: { 'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, rgba(C.floodThin, 0), 1, rgba(C.floodThin, 0)] } },
 
       vec('water-line', 'water', { type: 'line', minzoom: 10, paint: { 'line-color': C.waterLine, 'line-width': linear(10, 0.4, 14, 1), 'line-opacity': 0.9 } }),
@@ -156,6 +162,10 @@ export function makeStyle(data, C) {
         'line-color': ['match', ['get', 'kind'], 'trail', C.pick, C.refugeText], 'line-width': linear(9, 2, 13, 3.6, 16, 6) } },
       { id: 'me-area', type: 'fill', source: 'me', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': C.me, 'fill-opacity': 0.16 } },
 
+      vec('buildings', 'buildings', { type: 'fill-extrusion', minzoom: 13, paint: {
+        'fill-extrusion-color': ['case', ['has', 'r'], C.buildingRefuge, C.building], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': ['coalesce', ['get', 'b'], 0],
+        'fill-extrusion-opacity': linear(13, 0, 13.6, 1) } }),
+
       // ---- names and signs ----
       vec('stream-names', 'streams', { type: 'symbol', minzoom: 12, filter: ['all', ['has', 'n'], ['==', ['get', 'r'], 1]], layout: {
         'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': SERIF_ITALIC, 'text-size': linear(12, 13, 16, 17), 'symbol-spacing': 420, 'text-max-angle': 35 }, paint: text(C.waterText) }),
@@ -163,9 +173,9 @@ export function makeStyle(data, C) {
         'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': SANS, 'text-size': linear(13, 11.5, 17, 14), 'symbol-spacing': 380, 'text-max-angle': 30,
         'symbol-sort-key': ['match', ['get', 'c'], 'hwy', 0, 'county', 1, 'sec', 2, 3] }, paint: text(C.inkSoft) }),
       vec('trail-names-other', 'trails', { type: 'symbol', minzoom: 12.5, filter: ['all', ['has', 'n'], is('k', 'state', 'regional')], layout: {
-        'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': SANS, 'text-size': 12, 'symbol-spacing': 420, 'text-offset': [0, 0.9], 'text-max-angle': 35 }, paint: text(C.trailOther) }),
+        'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': SANS, 'text-size': 12, 'symbol-spacing': 420, 'text-offset': [0, 0.9], 'text-max-angle': 26 }, paint: text(C.trailOther) }),
       vec('trail-names', 'trails', { type: 'symbol', minzoom: 12.3, filter: ['all', ['has', 'n'], is('k', 'fws')], layout: {
-        'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': SANS_BOLD, 'text-size': linear(12, 12, 16, 14.5), 'symbol-spacing': 380, 'text-offset': [0, 0.95], 'text-max-angle': 38 }, paint: text(C.trailRefuge) }),
+        'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': SANS_BOLD, 'text-size': linear(12, 12, 16, 14.5), 'symbol-spacing': 380, 'text-offset': [0, 0.95], 'text-max-angle': 24 }, paint: text(C.trailRefuge) }),
       vec('shields', 'roads', { type: 'symbol', minzoom: 9.4, filter: ['all', ['has', 'f'], ['any', is('c', 'fwy_i', 'fwy', 'hwy'), ['>=', ['zoom'], 12.5]]], layout: {
         'symbol-placement': 'line', 'symbol-spacing': linear(9, 260, 13, 420), 'icon-image': ['concat', 'shield-', ['get', 's']], 'icon-text-fit': 'width', 'icon-text-fit-padding': [0, 5, 0, 5],
         'icon-rotation-alignment': 'viewport', 'text-rotation-alignment': 'viewport', 'text-field': ['get', 'f'], 'text-font': SANS_BOLD, 'text-size': 11.5, 'text-padding': 12,

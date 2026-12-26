@@ -441,17 +441,19 @@ for name, g in st[st.name.notna() & (st.name != "")].groupby("name"):
 print(len(streams), "creeks and rivers")
 
 # ---------- write ----------
-# At Savage the river stood at 697.6 ft (NAVD 88) when the ground was measured; the gauge there reads feet above sea level in the
-# older NGVD 29 system, which is 0.19 ft lower at this place.
+# At Savage the river stood at 697.6 ft (NAVD 88) when the ground was measured from the air, in May 2022; the gauge there reads feet
+# above sea level in the older NGVD 29 system, which is 0.19 ft lower at this place. That was high water already: from May 10 to 23, 2022,
+# the U.S. Geological Survey's gauge near Jordan (05330000) measured 20,800 cubic feet per second on average, more than on 91 of 100 days since 1996.
 def above(stage):
     return round(stage+.19-697.6, 1)
 
 
 flood = {"top": 24, "first": 17, "marks": [
-    {"ft": 0, "tick": "low", "words": "River at its usual low level"},
-    {"ft": above(702), "tick": "flood stage", "words": "About where the National Weather Service sets flood stage at Savage", "over": "Above the height that the National Weather Service calls flood stage at Savage"},
+    {"ft": 0, "tick": "2022"},
+    {"ft": above(702), "tick": "flood", "words": "About where the National Weather Service sets flood stage at Savage", "over": "Above the height that the National Weather Service calls flood stage at Savage"},
     {"ft": above(714.5), "tick": "2024", "words": "About as high as at Savage on June 28, 2024", "over": "Higher than at Savage on June 28, 2024"},
     {"ft": above(719.4), "tick": "1965", "words": "About as high as at Savage on April 15, 1965, the record", "over": "Higher than at Savage on April 15, 1965, the record"}],
+    "zero": "This is how high the water stood when the ground was measured. It is lower on most days",
     "caution": "The same rise is drawn everywhere, and levees, bridges and culverts are left out. A real flood differs from place to place. This is not a forecast. Gauge heights: National Weather Service, Savage."}
 # ---------- notices ----------
 def cards(name):
