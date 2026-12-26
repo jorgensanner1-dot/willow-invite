@@ -5,6 +5,7 @@ usage: app_data.py <folder with the .gpkg and .json layers> <facts.json> <folder
 import json, math, os, re, sys, unicodedata
 import geopandas as gpd
 import numpy as np
+import shapely
 from scipy import ndimage
 from shapely.geometry import LineString, MultiLineString, Point
 from shapely.ops import linemerge, unary_union
@@ -423,6 +424,18 @@ if "name" in pk:
         q = lonlat(big.representative_point())
         label("park", name, (q.x, q.y), round(1000-min(990, math.sqrt(g.geometry.area)/3)), k=kind)
 
+# ---------- creeks and rivers, for the search ----------
+st = layer("streams")
+shown = gpd.GeoSeries([shapely.box(-94.115, 44.506, -92.982, 44.905)], crs=4326).to_crs(st.crs).iloc[0]
+streams = []
+for name, g in st[st.name.notna() & (st.name != "")].groupby("name"):
+    lines = shapely.line_merge(shapely.union_all(g.geometry.values).intersection(shown))
+    parts = [p for p in getattr(lines, "geoms", [lines]) if p.length > 300]
+    if parts and name not in ("Minnesota River",):
+        q = lonlat(max(parts, key=lambda p: p.length).interpolate(.5, normalized=True))
+        streams.append({"name": name, "at": [round(q.x, 5), round(q.y, 5)]})
+print(len(streams), "creeks and rivers")
+
 # ---------- write ----------
 # At Savage the river stood at 697.6 ft (NAVD 88) when the ground was measured; the gauge there reads feet above sea level in the
 # older NGVD 29 system, which is 0.19 ft lower at this place.
@@ -457,7 +470,7 @@ notices.sort(key=lambda n: "closed" not in n["text"])       # what is closed com
 for c in set(CHANGE)-used:
     print("   WORDING not used:", c)
 app = {"refuge": {"text": ref["summary"], "hours": ref["hours"], "fees": ref["fees"], "rules": [[r["topic"], r["text"]] for r in ref["rules"]], "phone": ref["phone"], "url": ref["url"], "hunting": next(s["url"] for s in sources.values() if s["title"].startswith("Hunting and fishing brochure")), "src": ref["src"]},
-       "notices": notices, "units": units, "trails": trails, "places": places, "towns": [{k: t[k] for k in ("name", "kind", "at")} for t in towns], "river": river_out, "flood": flood,
+       "notices": notices, "units": units, "trails": trails, "places": places, "towns": [{k: t[k] for k in ("name", "kind", "at")} for t in towns], "streams": streams, "river": river_out, "flood": flood,
        "about": json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "about.json"))), "sources": sources}
 app["credits"] = app["about"].pop("credits")
 app["about"] = app["about"]["text"]

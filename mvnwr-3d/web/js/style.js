@@ -162,7 +162,8 @@ export function makeStyle(data) {
         'text-field': ['step', ['zoom'], ['get', 'n'], 10.6, ['format', ['get', 'n'], {}, '\n', {}, ['get', 'sub'], { 'text-font': ['literal', SANS], 'font-scale': 0.7 }]],
         'text-font': SERIF, 'text-size': linear(8.4, 13.5, 11, 18, 14, 23), 'text-anchor': 'bottom', 'text-offset': linear(8.4, ['literal', [0, -1.95]], 11, ['literal', [0, -1.5]], 14, ['literal', [0, -1.2]]), 'text-max-width': 9, 'text-line-height': 1.08 },
       { ...text(C.refugeText), 'text-halo-width': 1.8 }),
-      { id: 'pick-point', type: 'symbol', source: 'pick', filter: ['==', ['geometry-type'], 'Point'], layout: { 'icon-image': 'pin-here', 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': 1.04 } },
+      { id: 'pick-point', type: 'symbol', source: 'pick', filter: ['==', ['geometry-type'], 'Point'], layout: { 'icon-image': 'pin-here', 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': 1.04,
+        'text-field': ['coalesce', ['get', 'n'], ''], 'text-font': SANS_BOLD, 'text-size': 14, 'text-anchor': 'bottom', 'text-offset': [0, -2.7], 'text-allow-overlap': true }, paint: text('#B4401F') },
       { id: 'me-dot', type: 'symbol', source: 'me', filter: ['==', ['geometry-type'], 'Point'], layout: { 'icon-image': 'me', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
     ],
   };

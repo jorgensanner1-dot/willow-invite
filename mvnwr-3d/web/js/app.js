@@ -39,6 +39,7 @@ async function start(kept) {
   }));
   data = files[0];
   const labels = { type: 'FeatureCollection', features: files[1] };
+  data.names = files[1];
   data.shapes = files[2];
   Object.assign(settings, remembered(), kept && kept.settings);
   const view = (kept && kept.view) || settings.view || null;
@@ -164,7 +165,7 @@ const app = {
 
   openPlaces(search) { show(views.placesPage({ search }), { fresh: true }); },
   openLayers() { show(views.layersPage(), { fresh: true }); },
-  openAbout() { show(views.aboutPage()); },
+  openAbout(topic) { show(views.aboutPage(topic)); },
   openUnit(id, fresh) {
     show(views.unitPage(id), { fresh });
     app.lookAtUnit(views.unit(id));
@@ -177,9 +178,11 @@ const app = {
     show(views.placePage(id), { fresh });
     app.lookAtPlace(views.spot(id));
   },
-  openTown(t) {
+  /** A town, lake, creek or park: it has a name on the map, but no card. With `sign` it gets a pin with its name. */
+  lookAtName(at, zoom, sign) {
     close();
-    go({ center: t.at, zoom: 12.6, pitch: 60, bearing: map.getBearing() });
+    app.pick(sign ? { type: 'Feature', properties: { kind: 'place', n: sign }, geometry: { type: 'Point', coordinates: at } } : null);
+    go({ center: at, zoom, pitch: 60, bearing: map.getBearing() });
   },
 
   lookAtValley() {
@@ -467,6 +470,7 @@ function tap(e) {
   const p = [e.lngLat.lng, e.lngLat.lat], shape = settings.show.units && data.shapes.find(s => inside(p, s.geometry));
   if (shape && !waterOpen()) return app.openUnit(shape.unit, true);
   if (sheetOpen()) close();
+  else app.pick(null);
 }
 
 // ---------- position of the phone (only in the Android app; the position never leaves the phone) ----------

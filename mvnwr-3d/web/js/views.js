@@ -2,11 +2,14 @@
 import { el, svg, icon, number, miles, clamp } from './dom.js';
 import { ICON } from './signs.js';
 import { C } from './style.js';
+import { makeSearch } from './search.js';
+import { metres } from './geo.js';
 
 export const KIND = {
   visitor_center: 'Visitor center', trailhead: 'Parking and trailhead', boat_launch: 'Boat launch', overlook: 'Overlook', fishing: 'Fishing spot',
   historic: 'Historic place', restroom: 'Restroom', kiosk: 'Information board', picnic: 'Picnic place', park: 'Park', nature: 'Nature center or garden', natural: 'Natural feature', landmark: 'Landmark',
 };
+const ABOUT = 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5.5M12 7.6v.1';
 const TONE = { boat_launch: 'water', fishing: 'water', historic: 'old', landmark: 'old', visitor_center: 'house' };
 const LAND = [
   ['fee', 'Owned by the U.S. Fish and Wildlife Service', '#3F6B2A'],
@@ -21,19 +24,19 @@ export function makeViews(app) {
   const spot = id => data.places.find(p => p.id === id);
 
   // ---------- lists ----------
-  function row({ path, tone = '', name, detail, go }) {
+  /** `why` says what on the card fits the words that were searched for. */
+  function row({ path, tone = '', name, detail, why, go }) {
     return el('li', {}, el('button', { class: 'row ' + tone, type: 'button', onclick: go },
-      icon(path), el('span', {}, el('strong', {}, name), detail ? el('small', {}, detail) : null)));
+      icon(path), el('span', {}, el('strong', {}, name), detail ? el('small', {}, detail) : null, why ? el('small', { class: 'why' }, why) : null)));
   }
-  const unitRow = u => row({ path: ICON.unit, name: u.name + ' Unit', detail: number(u.acres) + ' acres' + (u.near ? ', near ' + u.near : ''), go: () => app.openUnit(u.id) });
+  const unitRow = (u, why) => row({ path: ICON.unit, name: u.name + ' Unit', detail: number(u.acres) + ' acres' + (u.near ? ', near ' + u.near : ''), why, go: () => app.openUnit(u.id) });
   const inUnit = (thing, here) => (thing.unit && thing.unit !== here ? ', ' + unit(thing.unit).name + ' Unit' : '');
-  const trailRow = (t, here) => row({ path: ICON.trail, tone: 'path', name: t.name, detail: miles(t.miles) + inUnit(t, here), go: () => app.openTrail(t.id) });
-  const spotRow = (p, here) => row({ path: ICON[p.kind], tone: TONE[p.kind], name: p.name, detail: KIND[p.kind] + inUnit(p, here), go: () => app.openPlace(p.id) });
-  const townRow = t => row({ path: ICON.town, tone: 'old', name: t.name, detail: { city: 'City', township: 'Township' }[t.kind] || 'Community', go: () => app.openTown(t) });
+  const trailRow = (t, here, why) => row({ path: ICON.trail, tone: 'path', name: t.name, detail: miles(t.miles) + inUnit(t, here), why, go: () => app.openTrail(t.id) });
+  const spotRow = (p, here, why) => row({ path: ICON[p.kind], tone: TONE[p.kind], name: p.name, detail: KIND[p.kind] + inUnit(p, here), why, go: () => app.openPlace(p.id) });
   const valleyRow = () => row({ path: 'M3 18.5c4 0 3.5-5 7.5-5s3.5-6 10.5-6.5M3 7.5h4M17 18.5h4', name: 'The whole valley', detail: 'from Fort Snelling to Henderson', go: () => app.lookAtValley() });
 
   const GROUPS = [
-    ['Refuge units', () => [valleyRow(), ...data.units.map(unitRow)]],
+    ['Refuge units', () => [valleyRow(), ...data.units.map(u => unitRow(u))]],
     ['Trails', () => [...data.trails].sort((a, b) => a.name.localeCompare(b.name)).map(t => trailRow(t))],
     ['Visitor centers and parking', () => data.places.filter(p => p.kind === 'visitor_center' || p.kind === 'trailhead').map(p => spotRow(p))],
     ['Boat launches', () => data.places.filter(p => p.kind === 'boat_launch').map(p => spotRow(p))],
@@ -41,20 +44,44 @@ export function makeViews(app) {
   ];
   let group = 0;
 
+  // ---------- search ----------
+  const AREA = { state_park: 'State park or recreation area', regional: 'Regional park', sna: 'State scientific and natural area', wma: 'State wildlife management area', tribal: 'Land of the community' };
+  const near = at => {
+    let best = null, off = Infinity;
+    for (const t of data.towns) {
+      const d = t.kind === 'township' ? Infinity : metres(at, t.at);
+      if (d < off) [best, off] = [t.name, d];
+    }
+    return best;
+  };
+  function entries() {
+    const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const list = data.units.map(u => ({ name: u.name + ' Unit', kind: 'refuge ' + (u.near || ''), go: why => unitRow(u, why),
+      says: [...u.see.map(([name, words]) => [name + (words ? '. ' + words : '')]), ...u.do.map(d => [upper(d)]), ...(u.hunt || []).map(h => [upper((h.area ? h.area + ': ' : '') + h.text)]), u.text, u.access, u.know] }));
+    for (const p of data.places) list.push({ name: p.name, kind: KIND[p.kind] + inUnit(p), says: [p.text, p.note, p.parking && ['Parking: ' + p.parking], p.address && [p.address]], go: why => spotRow(p, null, why) });
+    for (const t of [...data.trails].sort((a, b) => a.name.localeCompare(b.name))) {
+      list.push({ name: t.name, kind: 'trail' + inUnit(t), go: why => trailRow(t, null, why),
+        says: [t.uses && ['Open to ' + sentence(t.uses, false)], t.surface && [t.surface], t.dogs && ['Dogs: ' + t.dogs], t.level && [upper([t.level, t.route].filter(Boolean).join(', '))], t.text, t.note] });
+    }
+    for (const [topic, words] of data.refuge.rules) list.push({ name: topic, says: [words], rule: true, go: why => row({ path: ABOUT, name: topic, detail: 'Refuge rules', why, go: () => app.openAbout(topic) }) });
+    list.push({ name: 'Minnesota River', go: () => row({ path: ICON.water, tone: 'water', name: 'Minnesota River', detail: 'Fly along it from Henderson to Fort Snelling', go: () => app.flyRiver() }) });
+    const other = (name, kind, path, tone, at, zoom, detail, sign) => list.push({ name, kind, minor: true, go: () => row({ path, tone, name, detail: detail(), go: () => app.lookAtName(at, zoom, sign && name) }) });
+    for (const t of data.towns) other(t.name, 'town', ICON.town, 'old', t.at, 12.6, () => ({ city: 'City', township: 'Township' }[t.kind] || 'Community'));
+    for (const n of data.names) {
+      const { kind, n: name, k } = n.properties, at = n.geometry.coordinates;
+      if (kind === 'park') other(name, AREA[k], ICON.park, '', at, 13, () => AREA[k] + ', near ' + near(at));
+      if (kind === 'water') other(name, 'water', ICON.water, 'water', at, 13.4, () => (/Marsh|Slough|Swamp/.test(name) ? 'Marsh' : /Lake/.test(name) ? 'Lake' : /Pond/.test(name) ? 'Pond' : 'Water') + ', near ' + near(at));
+    }
+    for (const s of data.streams) other(s.name, 'stream creek river', ICON.water, 'water', s.at, 13, () => 'Stream, near ' + near(s.at), true);
+    return list;
+  }
+  let search = null;
+  const MOST = 80;
   function find(words) {
-    const parts = words.toLowerCase().split(/\s+/).filter(Boolean);
-    const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '');
-    const score = (name, more = '') => {
-      const n = plain(name), all = n + ' ' + plain(more);
-      if (!parts.every(p => all.includes(plain(p)))) return 0;
-      return (parts.every(p => n.includes(plain(p))) ? 3 : 1) + (n.startsWith(plain(parts[0])) ? 1 : 0);
-    };
-    const hits = [];
-    for (const u of data.units) hits.push([score(u.name + ' Unit', u.near), 0, () => unitRow(u)]);
-    for (const p of data.places) hits.push([score(p.name, KIND[p.kind] + ' ' + (p.address || '')), 1, () => spotRow(p)]);
-    for (const t of data.trails) hits.push([score(t.name + ' trail'), 2, () => trailRow(t)]);
-    for (const t of data.towns) hits.push([score(t.name), 3, () => townRow(t)]);
-    return hits.filter(h => h[0]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 40).map(h => h[2]());
+    search = search || makeSearch(entries());
+    const hits = search(words), rows = hits.slice(0, MOST).map(make => make());
+    if (hits.length > MOST) rows.push(el('li', { class: 'meta' }, 'There are ' + (hits.length - MOST) + ' more. Type more letters to find the right one'));
+    return rows;
   }
 
   function placesPage({ search = false } = {}) {
@@ -65,7 +92,7 @@ export function makeViews(app) {
       top() {
         kinds = el('div', { class: 'kinds', role: 'group', 'aria-label': 'Kinds of places' }, GROUPS.map(([name], i) =>
           el('button', { type: 'button', 'aria-pressed': String(i === group), onclick: () => { group = i; input.value = words = ''; fill(); } }, name)));
-        input = el('input', { type: 'search', id: 'find', placeholder: 'Name of a unit, trail, town or place', 'aria-label': 'Search', autocomplete: 'off', enterkeyhint: 'search', value: words,
+        input = el('input', { type: 'search', id: 'find', placeholder: 'Place, trail, lake, animal or activity', 'aria-label': 'Search', autocomplete: 'off', enterkeyhint: 'search', value: words,
           oninput: () => { words = input.value; fill(); } });
         return el('div', { class: 'find' }, input, kinds);
       },
@@ -73,7 +100,7 @@ export function makeViews(app) {
         const list = el('ul', { class: 'rows' });
         fill = () => {
           const rows = words.trim() ? find(words) : GROUPS[group][1]();
-          list.replaceChildren(...(rows.length ? rows : [el('li', { class: 'meta' }, 'Nothing on this map has that name')]));
+          list.replaceChildren(...(rows.length ? rows : [el('li', { class: 'meta' }, 'Nothing found. Try one word, such as a town, a lake, an animal or an activity like skiing')]));
           if (list.parentElement) list.parentElement.scrollTop = 0;
           kinds.hidden = Boolean(words.trim());
           [...kinds.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === group)));
@@ -267,23 +294,26 @@ export function makeViews(app) {
           flip('hunting', 'Hunting areas', el('span', { class: 'legend' }, [[C.huntOpen, 'open to the public'], [C.huntSpecial, 'special hunts only']].map(([color, name]) => el('span', {}, el('i', { style: 'background:' + color }), name)))),
           flip('trails', 'Trails'), flip('places', 'Parking, visitor centers and sights'), flip('parks', 'State and regional parks'), flip('roads', 'Roads and railroads'), flip('names', 'Names of towns, lakes and streams'),
           el('h3', {}, 'Height of the hills'), range, say,
-          el('h3', {}, 'About'), el('ul', { class: 'rows' }, row({ path: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5.5M12 7.6v.1', name: 'About the refuge and this map', detail: 'rules, sources, and what to check before you go', go: () => app.openAbout() })));
+          el('h3', {}, 'About'), el('ul', { class: 'rows' }, row({ path: ABOUT, name: 'About the refuge and this map', detail: 'rules, sources, and what to check before you go', go: () => app.openAbout() })));
       },
     };
   }
 
   // ---------- about ----------
-  function aboutPage() {
+  /** With `topic` the page opens at that rule. */
+  function aboutPage(topic) {
     const r = data.refuge;
+    let rule;
     return {
       key: 'about', title: 'About', level: 'full',
+      focus: topic ? () => { rule.scrollIntoView(); rule.focus({ preventScroll: true }); } : undefined,
       build: () => el('div', {},
         el('p', { class: 'lead' }, r.text),
         el('p', { class: 'meta' }, data.about[0]),
         section('Before you go', el('p', {}, r.hours), el('p', {}, r.fees),
           el('p', {}, 'High water, hunting seasons and repairs can close places at any time. Check ', el('a', { href: r.url, target: '_blank', rel: 'noopener' }, 'fws.gov'), ' or call ', el('a', { href: 'tel:+1' + r.phone.replace(/\D/g, '') }, r.phone), ' before you go.')),
         section('Closings and work', notices()),
-        section('Rules', el('dl', { class: 'rules' }, r.rules.map(([topic, words]) => [el('dt', {}, topic), el('dd', {}, words)]))),
+        section('Rules', el('dl', { class: 'rules' }, r.rules.map(([name, words]) => { const dt = el('dt', { tabindex: name === topic ? -1 : null }, name); if (name === topic) rule = dt; return [dt, el('dd', {}, words)]; }))),
         section('About this map', ...data.about.slice(1).map(t => el('p', {}, t))),
         section('Where the information comes from', lines(data.credits)),
         sources(r.src)),
