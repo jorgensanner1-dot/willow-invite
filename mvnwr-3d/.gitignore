@@ -1,2 +1,3 @@
-# the map tiles are inside the Android file (see README.md) and are too many for the repository
-web/data/tiles/
+# the finished app has about 210 MB, more than GitHub takes
+*.apk
+*.apk.idsig

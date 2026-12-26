@@ -16,7 +16,7 @@ const LIGHT = {
   sign: '#FFFDF6', signCounty: '#F6F0E2', signInk: '#3A342D', signLine: '#4B443A', signCountyLine: '#A79A86', signState: '#3F5F80',
   floodDeep: '#4F8596', floodMid: '#79A9B6', floodThin: '#9FC3C9',
   sky: '#DCE4DF', horizon: '#F3E9D4', fog: '#F0E7D4', shade: 1,
-  photo: { units: '#E9F2C8', roads: '#F4EAD6' },
+  photo: { units: '#E9F2C8', roads: '#F4EAD6', approved: '#FFD166', parks: '#D6E3A8' },
 };
 
 const DARK = {
@@ -31,11 +31,11 @@ const DARK = {
   rail: '#7E7766', trailRefuge: '#F3A588', trailState: '#D49F6C', trailRegional: '#C78F70',
   county: '#7A7463', ink: '#EFE8D8', inkSoft: '#C3BAA7', city: '#DDD4C0', landmark: '#E5C6B0', halo: '#1D1F18',
   huntOpen: '#A7683A', huntSpecial: '#7F7244', huntLine: '#E8A874', ramp: '#6B6657', township: '#A39A86', countyText: '#A2998A', trailOther: '#D8A97F',
-  river: '#6FB3CB', pick: '#FF9A76', pickCase: '#17180F', me: '#5AA4E0',
+  river: '#6FB3CB', pick: '#FFD23F', pickCase: '#17180F', me: '#5AA4E0',
   sign: '#D9D2C1', signCounty: '#B9B19E', signInk: '#262219', signLine: '#191A14', signCountyLine: '#191A14', signState: '#3F5F80',
   floodDeep: '#2F7593', floodMid: '#3F8CAA', floodThin: '#63A9BF',
   sky: '#151A1C', horizon: '#40433A', fog: '#3A3C31', shade: 0,
-  photo: { units: '#E9F2C8', roads: '#F4EAD6' },
+  photo: { units: '#E9F2C8', roads: '#F4EAD6', approved: '#FFD166', parks: '#D6E3A8' },
 };
 
 export const colors = dark => (dark ? DARK : LIGHT);
@@ -126,12 +126,12 @@ export function makeStyle(data, C) {
         'line-color': C.stream, 'line-width': linear(9, ['match', ['get', 'r'], 1, 0.7, 0.3], 13, ['match', ['get', 'r'], 1, 1.7, 1], 16, ['match', ['get', 'r'], 1, 4, 2.2]) } }),
       vec('counties', 'counties', { type: 'line', paint: { 'line-color': C.county, 'line-width': 1, 'line-dasharray': [5, 2.5, 1, 2.5], 'line-opacity': 0.7 } }),
       vec('parks-line', 'parks', { type: 'line', minzoom: 9.5, paint: {
-        'line-color': ['match', ['get', 'k'], 'state_park', C.stateLine, 'sna', C.stateLine, 'wma', C.wmaLine, 'tribal', C.tribal, C.regionalLine],
+        'line-color': parksLine(C),
         'line-width': linear(10, 0.6, 14, 1.4) } }),
       vec('approved-line', 'approved', { type: 'line', minzoom: 9, layout: { visibility: 'none' }, paint: { 'line-color': C.approved, 'line-width': linear(9, 1, 14, 2), 'line-dasharray': [3, 2.2] } }),
       vec('units-line', 'unit-edge', { type: 'line', layout: { 'line-join': 'round' }, paint: { 'line-color': C.refugeLine, 'line-width': linear(8, 0.6, 11, 1.1, 14, 2) } }),
 
-      vec('hunting-line', 'hunting', { type: 'line', layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-color': C.huntLine, 'line-width': linear(9, 0.8, 14, 2) } }),
+      vec('hunting-line', 'hunting', { type: 'line', filter: is('a', 'open', 'special'), layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-color': C.huntLine, 'line-width': linear(9, 0.8, 14, 2) } }),
 
       vec('runways', 'runways', { type: 'line', paint: { 'line-color': C.runway, 'line-width': zoom(10, 1, 14, 12, 16, 48) } }),
       vec('roads-local', 'roads', { type: 'line', minzoom: 12.6, filter: is('c', 'local'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
@@ -158,7 +158,8 @@ export function makeStyle(data, C) {
 
       { id: 'river-line', type: 'line', source: 'river', layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.river, 'line-width': linear(9, 2, 13, 4), 'line-opacity': 0.55 } },
       { id: 'pick-case', type: 'line', source: 'pick', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.pickCase, 'line-width': linear(9, 4, 13, 7, 16, 11), 'line-opacity': 0.92 } },
-      { id: 'pick-line', type: 'line', source: 'pick', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
+      { id: 'pick-dash', type: 'line', source: 'pick', filter: ['==', ['get', 'p'], 1], paint: { 'line-color': C.pick, 'line-width': linear(9, 2, 13, 3.6, 16, 6), 'line-dasharray': [1.6, 1.1] } },      // on private or city land
+      { id: 'pick-line', type: 'line', source: 'pick', filter: ['!=', ['get', 'p'], 1], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
         'line-color': ['match', ['get', 'kind'], 'trail', C.pick, C.refugeText], 'line-width': linear(9, 2, 13, 3.6, 16, 6) } },
       { id: 'me-area', type: 'fill', source: 'me', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': C.me, 'fill-opacity': 0.16 } },
 
@@ -209,6 +210,8 @@ export function makeStyle(data, C) {
     ],
   };
 }
+
+export const parksLine = C => ['match', ['get', 'k'], 'state_park', C.stateLine, 'sna', C.stateLine, 'wma', C.wmaLine, 'tribal', C.tribal, C.regionalLine];
 
 /** The size of a lake or park decides from which zoom on its name is shown; a higher rank means a smaller area. */
 const large = (far, middle) => ['<', ['get', 'rank'], ['step', ['zoom'], far, 11, middle, 12, 2000]];

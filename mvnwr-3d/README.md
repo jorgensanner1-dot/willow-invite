@@ -22,6 +22,13 @@ This is an unofficial map. It was not made or approved by the U.S. Fish and Wild
    switch on **Allow from this source**, go back.
 3. Tap **Install**. The app is called **MN Valley 3D**.
 
+About 450 MB must be free; the downloaded file can be deleted afterwards. Two things can get in the way:
+
+- On many Samsung phones a setting called **Auto Blocker** stops every app that does not come from a store
+  ([Samsung's explanation](https://www.samsung.com/us/support/answer/ANS10003636/)). Switch it off under Settings, Security and privacy,
+  install the app, and switch it on again; the same for later versions.
+- Google Play Protect may say that it has never seen this app and offer to scan it. Let it scan, then install.
+
 The app has no permission to use the internet. It asks for the location only when the position button is pressed.
 
 From 2027 on, Google asks for one more step before an app from a maker who is not registered with Google can be installed or
@@ -38,7 +45,8 @@ updated this way: a setting under *Developer options* that takes 24 hours to bec
 - has a card for each of the 13 refuge units, 30 trails and 96 places: what to see, hours, parking, rules, what is closed, with sources
 - finds units, trails, places, towns, lakes, creeks, parks, animals, activities and rules by name
 - flies along the 68 miles of river from Henderson to Fort Snelling, and walks along each trail with a drawing of its ups and downs
-- raises the river by up to 24 feet above its level of May 2022, with marks for flood stage, June 2024 and April 1965
+- raises the river by up to 24 feet above its level on this map (the level of May 2022, when the ground was measured), with marks for the start of
+  flooding in Savage, June 2024 and April 1965
 - shows the areas for hunting in the 2026 to 2027 season, and the boundary within which the refuge may buy land
 
 ## What is in this folder
@@ -67,9 +75,9 @@ A pack is a JSON file with one map tile per line: its place `zoom/x/y` and its c
 
 ### Building it again
 
-`MVNWR3D_WORK` is a work folder with `raw/`, `out/` and `work/`.
+`MVNWR3D_WORK` is a work folder with `raw/`, `out/` and `work/`; `MVNWR3D_WEB` is the path of `web/`.
 
-1. Unpack `build/layers.tar.xz` into `$MVNWR3D_WORK/out/vec0`. These are the finished layers for roads, water, trails, refuge land, buildings and places.
+1. Unpack `build/layers.tar.xz` into `$MVNWR3D_WORK/out/vec0`. These are the finished layers for roads, water, trails, refuge land, buildings and places; `build/corrections.py` has already been applied to them.
 2. `build/raster/` downloads and prepares ground heights and the summer photo for all levels, in this order: `fetch_dem.py`, `dem_s3.py`,
    `fetch_img.py`, `fetch_usgs.py`, `detail_area.py`, `near16.py`, `rem.py`, `build_dem.py`, `build_relief.py`, `build_rem.py`, `aer_gain.py`,
    `build_aerial.py`, `edge10.py`, `edge_rem.py`.
@@ -77,11 +85,13 @@ A pack is a JSON file with one map tile per line: its place `zoom/x/y` and its c
    `build_rem_fine`, `build_relief_fine`, `edge_relief`). `build/fine/photos/make_all.sh` and then `more.sh` make the spring photo and the closer
    summer photo. These scripts expect to lie in `$MVNWR3D_WORK/work/fine/`, beside `work/raster/`.
 4. `build/vector.py <layers> <work> <tiles>` makes the map tiles from the layers (needs tippecanoe 2.72; `TIPPECANOE` is its path).
-5. `build/fine/zones.py` chooses which photo tiles are used, and `build/fine/make.py <folder>` stores everything tightly.
+5. `build/fine/zones.py` chooses which photo tiles are used (it reads the places from `web/data/app.json`, so run step 6 first when a place was moved), `build/fine/make.py <folder>` stores everything tightly, and
+   `build/fine/pits.py <folder>/rem` keeps the high water out of two dry gravel pits.
 6. `build/app_data.py <layers> <facts.json> <height grid> web/data` makes the cards, labels, borders and trail profiles.
 7. `build/pack.py <folder> web/data` puts all tiles into JSON packs, because the web host accepts only common file types.
-8. `android/build.sh web minnesota-valley-3d.apk` makes the Android file. A new version needs a higher `VERSION_CODE`
-   and the same signing key, which is not in this repository.
+8. `android/build.sh web minnesota-valley-3d.apk` makes the Android file. A new version needs a higher `VERSION_CODE` (1 and 2 are used)
+   and the same signing key, or phones refuse it as an update. The key is not in this repository; the owner of the app has it as
+   two files, `release.p12` and `password`, which belong into `android/keys/`.
 
 ## Sources
 

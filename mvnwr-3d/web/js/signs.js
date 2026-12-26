@@ -5,6 +5,7 @@
 export const ICON = {
   visitor_center: 'M4 20V10l8-6 8 6v10M9.5 20v-6h5v6M4 20h16',
   trailhead: 'M6 21V4M6 5h11l2.5 2.75L17 10.5H6M6 13.5h-1',
+  entrance: 'M12 21V4M5 6.5h11.5l2.5 2.5-2.5 2.5H5z',
   boat_launch: 'M3 14.5h18l-2.8 4.5H5.8zM12 14V4M12 5.5l5.5 6H12M3 21.6c1.5 0 1.5-.9 3-.9s1.5.9 3 .9 1.5-.9 3-.9 1.5.9 3 .9 1.5-.9 3-.9 1.5.9 3 .9',
   overlook: 'M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z',
   fishing: 'M3.5 12c3-4.6 8.4-5.6 12.4-1.6L20.5 7v10l-4.6-3.4C11.9 17.6 6.5 16.6 3.5 12zM8 11.2v.1',
@@ -24,7 +25,7 @@ export const ICON = {
 
 const HERE = '#B4401F';
 const PIN = {
-  visitor_center: '#7A3E2C', trailhead: '#4D6B3C', boat_launch: '#3F6676', overlook: '#4D6B3C', fishing: '#3F6676', historic: '#5A3F33',
+  visitor_center: '#7A3E2C', trailhead: '#4D6B3C', entrance: '#7A3E2C', boat_launch: '#3F6676', overlook: '#4D6B3C', fishing: '#3F6676', historic: '#5A3F33',
   restroom: '#5E554A', kiosk: '#4D6B3C', picnic: '#4D6B3C', park: '#56663F', nature: '#56663F', natural: '#56663F', landmark: '#5A3F33',
 };
 

@@ -6,7 +6,7 @@ import { metres } from './geo.js';
 import { setLevel } from './sheet.js';
 
 export const KIND = {
-  visitor_center: 'Visitor center', trailhead: 'Parking and trailhead', boat_launch: 'Boat launch', overlook: 'Overlook', fishing: 'Fishing spot',
+  visitor_center: 'Visitor center', trailhead: 'Parking and trailhead', entrance: 'Trail entrance, no parking', boat_launch: 'Boat launch', overlook: 'Overlook', fishing: 'Fishing spot',
   historic: 'Historic place', restroom: 'Restroom', kiosk: 'Information board', picnic: 'Picnic place', park: 'Park', nature: 'Nature center or garden', natural: 'Natural feature', landmark: 'Landmark',
 };
 const ABOUT = 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5.5M12 7.6v.1';
@@ -14,7 +14,7 @@ const TONE = { boat_launch: 'water', fishing: 'water', historic: 'old', landmark
 const LAND = [
   ['fee', 'Owned by the U.S. Fish and Wildlife Service', 'var(--owned)'],
   ['agreement', 'Managed under an agreement with the owner', 'var(--agreed)'],
-  ['easement', 'Protected by an easement on private land', 'var(--eased)'],
+  ['easement', 'Private land whose owner has agreed by contract to protect it for wildlife (an easement)', 'var(--eased)'],
 ];
 
 export function makeViews(app) {
@@ -31,16 +31,16 @@ export function makeViews(app) {
   }
   const unitRow = (u, why) => row({ path: ICON.unit, name: u.name + ' Unit', detail: number(u.acres) + ' acres' + (u.near ? ', near ' + u.near : ''), why, go: () => app.openUnit(u.id) });
   const inUnit = (thing, here) => (thing.unit && thing.unit !== here ? ', ' + unit(thing.unit).name + ' Unit' : '');
-  const trailRow = (t, here, why) => row({ path: ICON.trail, tone: 'path', name: t.name, detail: miles(t.miles) + inUnit(t, here), why, go: () => app.openTrail(t.id) });
+  const trailRow = (t, here, why) => row({ path: ICON.trail, tone: 'path', name: t.name, detail: t.short + inUnit(t, here), why, go: () => app.openTrail(t.id) });
   const spotRow = (p, here, why) => row({ path: ICON[p.kind], tone: TONE[p.kind], name: p.name, detail: KIND[p.kind] + inUnit(p, here), why, go: () => app.openPlace(p.id) });
   const valleyRow = () => row({ path: 'M3 18.5c4 0 3.5-5 7.5-5s3.5-6 10.5-6.5M3 7.5h4M17 18.5h4', name: 'The whole valley', detail: 'from Fort Snelling to Henderson', go: () => app.lookAtValley() });
 
   const GROUPS = [
-    ['Refuge units', () => [valleyRow(), ...data.units.map(u => unitRow(u))]],
+    ['Refuge units', () => [valleyRow(), el('li', { class: 'meta' }, 'The refuge has 13 separate areas, which are called units'), ...data.units.map(u => unitRow(u))]],
     ['Trails', () => [...data.trails].sort((a, b) => a.name.localeCompare(b.name)).map(t => trailRow(t))],
     ['Visitor centers and parking', () => data.places.filter(p => p.kind === 'visitor_center' || p.kind === 'trailhead').map(p => spotRow(p))],
     ['Boat launches', () => data.places.filter(p => p.kind === 'boat_launch').map(p => spotRow(p))],
-    ['Sights', () => data.places.filter(p => !['visitor_center', 'trailhead', 'boat_launch', 'restroom', 'kiosk'].includes(p.kind)).map(p => spotRow(p))],
+    ['Sights', () => data.places.filter(p => !['visitor_center', 'trailhead', 'entrance', 'boat_launch', 'restroom', 'kiosk'].includes(p.kind)).map(p => spotRow(p))],
   ];
   let group = 0;
 
@@ -61,7 +61,7 @@ export function makeViews(app) {
     for (const p of data.places) list.push({ name: p.name, kind: KIND[p.kind] + inUnit(p), says: [p.text, p.note, p.parking && ['Parking: ' + p.parking], p.address && [p.address]], go: why => spotRow(p, null, why) });
     for (const t of [...data.trails].sort((a, b) => a.name.localeCompare(b.name))) {
       list.push({ name: t.name, kind: 'trail' + inUnit(t), go: why => trailRow(t, null, why),
-        says: [t.uses && ['Open to ' + sentence(t.uses, false)], t.surface && [t.surface], t.dogs && ['Dogs: ' + t.dogs], t.level && [upper([t.level, t.route].filter(Boolean).join(', '))], t.text, t.note] });
+        says: [t.uses && ['Open to ' + sentence(t.uses, false)], t.surface && [t.surface], t.dogs && ['Dogs: ' + t.dogs], t.level && [upper(t.level)], [t.short], t.text, t.note] });
     }
     for (const [topic, words] of data.refuge.rules) list.push({ name: topic, says: [words], rule: true, go: why => row({ path: ABOUT, name: topic, detail: 'Refuge rules', why, go: () => app.openAbout(topic) }) });
     list.push({ name: 'Minnesota River', go: () => row({ path: ICON.water, tone: 'water', name: 'Minnesota River', detail: 'Fly along it from Henderson to Fort Snelling', go: () => app.flyRiver() }) });
@@ -69,7 +69,7 @@ export function makeViews(app) {
     for (const t of data.towns) other(t.name, 'town', ICON.town, 'old', t.at, 12.6, () => ({ city: 'City', township: 'Township' }[t.kind] || 'Community'));
     for (const n of data.names) {
       const { kind, n: name, k } = n.properties, at = n.geometry.coordinates;
-      if (kind === 'park') other(name, AREA[k], ICON.park, '', at, 13, () => AREA[k] + ', near ' + near(at));
+      if (kind === 'park') other(name, AREA[k] + ({ wma: ' WMA', sna: ' SNA' }[k] || ''), ICON.park, '', at, 13, () => AREA[k] + ', near ' + near(at));
       if (kind === 'water') other(name, 'water', ICON.water, 'water', at, 13.4, () => (/Marsh|Slough|Swamp/.test(name) ? 'Marsh' : /Lake/.test(name) ? 'Lake' : /Pond/.test(name) ? 'Pond' : 'Water') + ', near ' + near(at));
     }
     for (const s of data.streams) other(s.name, 'stream creek river', ICON.water, 'water', s.at, 13, () => 'Stream, near ' + near(s.at), true);
@@ -107,6 +107,7 @@ export function makeViews(app) {
           [...kinds.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === group)));
         };
         fill();
+        requestAnimationFrame(() => { const b = kinds.children[group]; kinds.scrollLeft = b.offsetLeft - kinds.offsetLeft - (kinds.clientWidth - b.offsetWidth) / 2; });      // the chosen kind is in view
         return list;
       },
       focus: search ? () => input.focus() : undefined,
@@ -128,12 +129,14 @@ export function makeViews(app) {
   function notices(card) {
     const today = new Date().toLocaleDateString('en-CA');
     const list = data.notices.filter(n => (!card || n.on.includes(card)) && !(n.until && n.until < today));
-    return list.length ? el('div', { class: 'notices' }, list.map(n => el('p', {}, n.text, el('small', {}, 'As of ' + day(n.asOf) + (n.still ? ', and still listed on ' + day(n.still) : ''))))) : null;
+    return list.length ? el('div', { class: 'notices' }, list.map(n => el('p', {}, n.text, el('small', {}, 'As of ' + day(n.asOf) + (n.still ? ', and still listed on ' + day(n.still) : '')
+      + (!n.until && Date.now() - new Date(n.still || n.asOf) > 180 * 864e5 ? '. This was more than half a year ago, so call ' + data.refuge.phone + ' and ask' : ''))))) : null;
   }
 
   const walkIcon = 'M7 5l11 7-11 7z';
   const roundIcon = 'M19.5 12a7.5 7.5 0 1 1-2.4-5.5M17.5 3v4h-4';
   const wayIcon = 'M12 3 21 12l-9 9-9-9zM9 14v-2.5h5.5M12.5 9l2.5 2.5-2.5 2.5';
+  const turnButton = main => el('button', { type: 'button', class: 'action turns' + (main ? ' main' : ''), onclick: () => app.lookAround() }, icon(roundIcon), 'Look around');
   const action = (words, path, go, main) => el('button', { type: 'button', class: 'action' + (main ? ' main' : ''), onclick: go }, icon(path), words);
   const directions = p => el('a', { class: 'action main', target: '_blank', rel: 'noopener', href: 'https://www.google.com/maps/dir/?api=1&destination=' + p.at[1].toFixed(6) + '%2C' + p.at[0].toFixed(6) }, icon(wayIcon), 'Directions');
 
@@ -146,7 +149,7 @@ export function makeViews(app) {
       onReturn: () => app.lookAtUnit(u),
       build: () => el('div', {},
         el('p', { class: 'meta' }, number(u.acres) + ' acres' + (u.near ? ', near ' + u.near : '')),
-        el('div', { class: 'actions' }, action('Look around', roundIcon, () => app.lookAround(), true),
+        el('div', { class: 'actions' }, turnButton(true),
           u.mile !== undefined ? action('Fly from here', walkIcon, () => app.flyRiver(u.mile)) : null),
         el('p', { class: 'lead' }, u.text),
         notices('unit-' + id),
@@ -165,7 +168,8 @@ export function makeViews(app) {
   function hunting(u) {
     const parts = u.hunt.map(h => (h.area ? h.area.charAt(0).toUpperCase() + h.area.slice(1) + ': ' + h.text : h.text));
     return [parts.length > 1 ? lines(parts) : el('p', {}, parts[0]),
-      u.hunt.some(h => h.open === 'open') ? el('p', { style: 'margin-top:8px' }, 'In the hunting seasons wear something in blaze orange or bright pink, stay on the trails and keep dogs on a leash.') : null,
+      u.hunt.some(h => h.open === 'open') ? el('p', { style: 'margin-top:8px' }, u.trails.length ? 'In the hunting seasons stay on the trails and wear bright orange or pink. Dogs must be on a leash all year.'
+        : 'There are no trails here, and in the hunting seasons the refuge does not allow walking off a trail, so call ' + data.refuge.phone + ' before you go.') : null,
       u.hunt.some(h => h.open !== 'closed') ? el('div', { class: 'actions' }, action('Show these areas on the map', ICON.unit, () => app.lookAtHunting(u))) : null,
       el('p', { class: 'meta', style: 'margin-top:8px' }, 'From the ', el('a', { href: data.refuge.hunting, target: '_blank', rel: 'noopener' }, 'refuge brochure for hunting and fishing in 2026 and 2027'), '. If a sign on the land says something else, follow the sign.')];
   }
@@ -175,7 +179,7 @@ export function makeViews(app) {
     const total = parts.reduce((s, p) => s + p[0], 0);
     return el('div', {},
       parts.length > 1 ? el('div', { class: 'share', 'aria-hidden': 'true' }, parts.map(([n, , color]) => el('i', { style: 'background:' + color + ';width:' + (n / total * 100) + '%' }))) : null,
-      el('ul', { class: 'key' }, parts.map(([n, words, color]) => el('li', {}, el('i', { style: 'background:' + color }), el('span', {}, words), el('span', {}, number(n) + ' acres')))));
+      el('ul', { class: parts.length > 1 ? 'key' : 'key one' }, parts.map(([n, words, color]) => el('li', {}, parts.length > 1 ? el('i', { style: 'background:' + color }) : null, el('span', {}, words), el('span', {}, number(n) + ' acres')))));
   }
 
   function trailPage(id) {
@@ -185,8 +189,8 @@ export function makeViews(app) {
       onLeave: () => app.pick(null),
       onReturn: () => app.lookAtTrail(t),
       build: () => el('div', {},
-        el('p', { class: 'meta' }, [miles(t.miles), t.level, t.route].filter(Boolean).join(', ')),
-        el('div', { class: 'actions' }, action('Walk it in 3D', walkIcon, () => app.walkTrail(t), true), action('Look around', roundIcon, () => app.lookAround())),
+        el('p', { class: 'meta' }, [t.short, t.level].filter(Boolean).join(', ')),
+        el('div', { class: 'actions' }, action('Walk it in 3D', walkIcon, () => app.walkTrail(t), true), turnButton()),
         notices('trail-' + id),
         el('p', { class: 'lead' }, t.text),
         t.note ? el('p', {}, t.note) : null,
@@ -237,8 +241,12 @@ export function makeViews(app) {
       const by = { ArrowRight: 0.02, ArrowLeft: -0.02 }[e.key];
       if (by) { e.preventDefault(); show(at + by); }
     });
-    const short = t.drawn - long > 0.15 ? el('p', { class: 'meta' }, 'This is the longest way through, ' + miles(long) + (t.beyond ? ', with the part on private and city land' : '') + '. Side paths are left out') : null;
-    return el('div', { class: 'profile' }, read, drawing, short);
+    const lower = (t.short.startsWith('Loop') ? 'a ' : '') + t.short.charAt(0).toLowerCase() + t.short.slice(1);
+    const short = t.drawn - long > 0.15 && /^(Two|Several) /.test(t.short) ? [el('p', { class: 'meta' }, 'This drawing and the walk follow one way through, ' + miles(long) + '. The other parts are left out')] : [
+      t.drawn - long > 0.15 ? 'This is the longest way through, ' + miles(long) + (t.beyond ? ', with the part on private and city land' : '') + '. Side paths are left out' : '',
+      t.official && !t.goesOn && Math.abs(long - t.miles) > 0.15 ? 'The refuge gives another length, ' + lower + '. This drawing follows the line in the refuge’s map data' : '',
+    ].filter(Boolean).map(s => el('p', { class: 'meta' }, s));
+    return el('div', { class: 'profile' }, read, drawing, ...short);
   }
 
   function placePage(id) {
@@ -249,7 +257,7 @@ export function makeViews(app) {
       onReturn: () => app.lookAtPlace(p),
       build: () => el('div', {},
         el('p', { class: 'meta' }, KIND[p.kind] + (u ? ', ' + u.name + ' Unit' : '')),
-        el('div', { class: 'actions' }, directions(p), action('Look around', roundIcon, () => app.lookAround())),
+        el('div', { class: 'actions' }, directions(p), turnButton()),
         notices('place-' + id),
         p.text ? el('p', { class: 'lead' }, p.text) : null,
         p.note ? el('p', {}, p.note) : null,
@@ -272,7 +280,7 @@ export function makeViews(app) {
       build() {
         const s = app.settings;
         const choice = el('div', { class: 'choice', role: 'group', 'aria-label': 'What the ground shows' }, [
-          ['map', 'img/choice-map.webp', 'Map', 'like the wall map'], ['aerial', 'img/choice-photo.webp', 'Summer', 'photo from 2025'], ['spring', 'img/choice-spring.webp', 'Spring', 'photo from 2025, the sharpest'],
+          ['map', 'img/choice-map.webp', 'Map', 'drawn, like a wall map'], ['aerial', 'img/choice-photo.webp', 'Summer', 'photo from 2025'], ['spring', 'img/choice-spring.webp', 'Spring', 'photo from 2025, the sharpest'],
         ].filter(([k]) => k === 'map' || app.has(k)).map(([k, src, name, words]) => el('button', { type: 'button', 'aria-pressed': String(s.ground === k), onclick: async e => {
           const button = e.currentTarget;
           if (await app.setGround(k)) for (const b of choice.children) b.setAttribute('aria-pressed', String(b === button));
@@ -319,7 +327,7 @@ export function makeViews(app) {
         el('p', { class: 'lead' }, r.text),
         el('p', { class: 'meta' }, data.about[0]),
         section('Before you go', el('p', {}, r.hours), el('p', {}, r.fees),
-          el('p', {}, 'High water, hunting seasons and repairs can close places at any time. Check ', el('a', { href: r.url, target: '_blank', rel: 'noopener' }, 'fws.gov'), ' or call ', el('a', { href: 'tel:+1' + r.phone.replace(/\D/g, '') }, r.phone), ' before you go.')),
+          el('p', {}, 'High water, hunting seasons and repairs can close places at any time. Look at the refuge’s ', el('a', { href: r.url.replace(/\/$/, '') + '/trails', target: '_blank', rel: 'noopener' }, 'page about its trails'), ' or call ', el('a', { href: 'tel:+1' + r.phone.replace(/\D/g, '') }, r.phone), ' before you go.')),
         section('Closings and work', notices()),
         section('Rules', el('dl', { class: 'rules' }, r.rules.map(([name, words]) => { const dt = el('dt', { tabindex: name === topic ? -1 : null }, name); if (name === topic) rule = dt; return [dt, el('dd', {}, words)]; }))),
         section('About this map', ...data.about.slice(1).map(t => el('p', {}, t))),

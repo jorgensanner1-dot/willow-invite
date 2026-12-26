@@ -15,7 +15,7 @@ const packs = new Map();                         // pack name -> Promise(Map(key
 const decoded = new Map();                       // small store of decoded larger tiles
 const jobs = new Map();                          // id -> a tile that was asked for and not cancelled
 const queue = [], line = [];                     // tiles whose pack is here; packs that wait for their turn
-let base = '', running = 0, loading = 0, trouble = 0, shadeTable = null;
+let base = '', running = 0, loading = 0, trouble = 0, missing = 0, shadeTable = null;
 
 self.onmessage = ({ data: m }) => {
   if (m.type === 'start') {
@@ -36,6 +36,7 @@ self.onmessage = ({ data: m }) => {
     Promise.all([...m.packs].map(name => pack(name))).then(() => { if (jobs.has(m.id)) { queue.push(m); next(); } }, e => done(m, { error: String(e && e.message || e) }));
   } else if (m.type === 'cancel') {
     jobs.delete(m.id);
+    letGo();
   } else if (m.type === 'preload') {
     Promise.all(m.packs.map(name => pack(name, n => self.postMessage({ type: 'progress', bytes: n }))))
       .then(() => self.postMessage({ type: 'preloaded' }), e => self.postMessage({ type: 'preloaded', error: String(e) }));
@@ -63,6 +64,21 @@ function next() {
 
 // ---------- packs ----------
 
+const needed = name => [...jobs.values()].some(j => j.packs && j.packs.has(name));
+const coming = new Map();                        // pack name -> the download that is on its way: { stop, onBytes }
+
+/** When packs wait for their turn, a download that no tile needs any more gives up its place. */
+function letGo() {
+  if (!line.length) return;
+  for (const [name, c] of coming) {
+    if (c.onBytes || needed(name)) continue;
+    coming.delete(name);
+    packs.delete(name);                          // at once: a tile that needs it again from now on starts a new download
+    c.gone = true;
+    c.stop();
+  }
+}
+
 function pack(name, onBytes) {
   let p = packs.get(name);
   if (p) {
@@ -78,7 +94,8 @@ function pack(name, onBytes) {
       if (packs.size <= PACKS_KEPT) break;
       if (q.here && q !== p) packs.delete(old);
     }
-  }, () => packs.delete(name));                  // try again next time
+  }, () => { if (packs.get(name) === p) packs.delete(name); });      // try again next time
+  letGo();
   startLoads();
   return p;
 }
@@ -86,40 +103,50 @@ function pack(name, onBytes) {
 function startLoads() {
   while (loading < LOADS_AT_ONCE && line.length) {
     const { name, onBytes, yes, no } = line.pop();
-    if (!onBytes && ![...jobs.values()].some(j => j.packs.has(name))) {              // the person has moved on
+    if (!onBytes && !needed(name)) {             // the person has moved on
       packs.delete(name);
       no(new Error('No longer needed'));
       continue;
     }
     loading++;
-    load(name, onBytes).then(yes, no).finally(() => { loading--; startLoads(); });
+    const c = { onBytes, stop() {} };
+    coming.set(name, c);
+    load(name, onBytes, c).then(yes, no).finally(() => { loading--; if (coming.get(name) === c) coming.delete(name); startLoads(); });
   }
 }
 
 /** Without a connection it keeps trying, more and more slowly, and at once when the connection is back. */
-async function load(name, onBytes) {
+async function load(name, onBytes, c) {
   for (let tries = 1; ; tries++) {
     let got = 0;
     try {
-      const p = await download(name, n => { got += n; if (onBytes) onBytes(n); });
+      const p = await download(name, n => { got += n; if (onBytes) onBytes(n); }, c);
       if (trouble) self.postMessage({ type: 'trouble', on: false });
       trouble = 0;
       return p;
     } catch (e) {
       if (onBytes) onBytes(-got);
-      if (e.answer < 500 && e.answer !== 429 && tries >= 3) throw e;                 // the file itself cannot be had
-      if (tries === 2 && !trouble++) self.postMessage({ type: 'trouble', on: true });
+      if (c.gone) throw new Error('No longer needed');
+      const gone = e.answer < 500 && e.answer !== 429;                               // the file itself cannot be had
+      if (gone && tries >= 3) {
+        if (!missing++) self.postMessage({ type: 'trouble', on: true, gone: true });
+        throw e;
+      }
+      if (tries === 2 && !gone && !trouble++) self.postMessage({ type: 'trouble', on: true });
       await new Promise(ok => {
         const go = () => { clearTimeout(timer); self.removeEventListener('online', go); ok(); };
         const timer = setTimeout(go, Math.min(12000, 600 * 2 ** (tries - 1)));
         self.addEventListener('online', go);
+        c.stop = go;
       });
+      if (c.gone) throw new Error('No longer needed');
     }
   }
 }
 
-async function download(name, onBytes) {
+async function download(name, onBytes, c) {
   const stop = new AbortController();
+  c.stop = () => stop.abort();
   let timer = setTimeout(() => stop.abort(), SILENCE);
   try {
     const r = await fetch(base + 'tiles/' + name + '.json', { signal: stop.signal });
@@ -256,12 +283,43 @@ async function relief(z, x, y) {
 
 const EXACT = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 
+let changed = null;
+/** Some browsers (Brave) change a few points on purpose whenever a page reads a canvas. In a picture of heights each of them would become a needle on the ground. */
+function canvasIsChanged() {
+  if (changed === null) {
+    const n = 8, g = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true });
+    for (let i = 0; i < n * n; i++) {
+      g.fillStyle = `rgb(${i * 3},${i * 3 + 1},${i * 3 + 2})`;
+      g.fillRect(i % n, Math.floor(i / n), 1, 1);
+    }
+    const p = g.getImageData(0, 0, n, n).data;
+    changed = p.some((v, i) => i % 4 < 3 && v !== (i >> 2) * 3 + i % 4);
+  }
+  return changed;
+}
+
+/** The numbers in a picture, exactly as they are stored. */
 async function pixels(theme, key) {
   const im = await picture(await read(theme, key), EXACT);
-  const c = new OffscreenCanvas(SIZE, SIZE), g = c.getContext('2d', { willReadFrequently: true });
-  g.drawImage(im, 0, 0);
-  im.close();
-  return g.getImageData(0, 0, SIZE, SIZE).data;
+  try {
+    if (canvasIsChanged() && self.VideoFrame) {
+      const f = new VideoFrame(im, { timestamp: 0 }), order = f.format || '', p = new Uint8Array(SIZE * SIZE * 4);
+      try {
+        if (/^(RGB|BGR)/.test(order)) {
+          await f.copyTo(p, { layout: [{ offset: 0, stride: SIZE * 4 }] });
+          if (order[0] === 'B') for (let i = 0; i < p.length; i += 4) [p[i], p[i + 2]] = [p[i + 2], p[i]];
+          return p;
+        }
+      } finally {
+        f.close();
+      }
+    }
+    const g = new OffscreenCanvas(SIZE, SIZE).getContext('2d', { willReadFrequently: true });
+    g.drawImage(im, 0, 0);
+    return g.getImageData(0, 0, SIZE, SIZE).data;
+  } finally {
+    im.close();
+  }
 }
 
 const HEIGHT = (p, i) => p[i] * 256 + p[i + 1] + p[i + 2] / 256;                 // quarter metres above 100 m

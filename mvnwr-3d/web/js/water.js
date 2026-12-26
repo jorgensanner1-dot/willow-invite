@@ -12,20 +12,20 @@ export function openWater(m, a) {
   [map, app, data] = [m, a, a.data.flood];
   on = true;
   const top = data.top, panel = $('water');
-  const title = el('h2', {}), words = el('p', {}), range = el('input', { type: 'range', min: 0, max: top, step: 0.5, value: 0, 'aria-label': 'Feet above the level of May 2022', style: '--fill:var(--blue)',
+  const title = el('h2', {}), words = el('p', {}), range = el('input', { type: 'range', min: 0, max: top, step: 0.5, value: 0, 'aria-label': 'Feet above the river level on this map', style: '--fill:var(--blue)',
     oninput: () => { clearInterval(timer); set(+range.value); } });
   const set = v => {
     feet = v;
     range.value = v;
     range.style.setProperty('--at', v / top * 100 + '%');
-    title.textContent = v ? 'River ' + number(v, v % 1 ? 1 : 0) + ' ft higher than in May 2022' : 'River as in May 2022';
+    title.textContent = v ? 'River ' + number(v, v % 1 ? 1 : 0) + ' ft higher than on this map' : 'River as on this map';
     words.textContent = say(v);
     paint(v);
   };
   panel.replaceChildren(
     el('div', { class: 'panel-head' }, el('div', {}, title, words), el('button', { class: 'icon-button', type: 'button', 'aria-label': 'Close', onclick: closeWater }, icon('M6 6l12 12M18 6 6 18'))),
     el('div', { class: 'track' }, range, ticks(data.marks.map(t => ({ at: t.ft / top, words: t.tick })))),
-    el('p', { class: 'meta' }, data.caution));
+    el('details', { class: 'more', ontoggle: () => app.fit() }, el('summary', {}, 'This is not a forecast'), el('p', { class: 'meta' }, data.caution)));
   panel.hidden = false;
   map.setLayoutProperty('flood', 'visibility', 'visible');
   app.arrange();
@@ -47,7 +47,7 @@ export function openWater(m, a) {
 function say(v) {
   const near = data.marks.filter(m => m.ft > 0 && v >= m.ft - 0.75);
   const m = near[near.length - 1];
-  if (!m) return v ? 'Below flood stage at Savage' : data.zero;
+  if (!m) return v ? data.below : data.zero;
   return Math.abs(v - m.ft) <= 0.75 ? m.words : m.over;
 }
 

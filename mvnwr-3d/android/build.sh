@@ -8,11 +8,12 @@
 #   ANDROID_HOME   Android SDK folder            (default: ../android-sdk next to this folder)
 #   VERSION_CODE   whole number, must grow with every version you hand out, or phones refuse the update   (default: 1)
 #   VERSION_NAME   version as people see it                                                             (default: 1.0)
-#   KEY_DIR        folder with the signing key   (default: keys/ next to this script; created when missing)
+#   KEY_DIR        folder with the signing key (release.p12) and its password (password)   (default: keys/ next to this script)
+#   NEW_KEY        1 makes a new signing key when there is none; phones do not take the result as an update of an earlier version
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-[ $# -eq 2 ] || { sed -n '2,12p' "$here/build.sh" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+[ $# -eq 2 ] || { sed -n '2,13p' "$here/build.sh" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 [ -f "$1/index.html" ] || { echo "error: $1 has no index.html" >&2; exit 2; }
 web="$(cd "$1" && pwd)"
 mkdir -p "$(dirname "$2")"
@@ -62,6 +63,8 @@ echo "4. signature"
 if [ ! -f "$keys/release.p12" ]; then
   # Whoever has this key can publish updates that phones accept in place of this app. Keep a copy in a safe place, outside
   # the repository: without it, no later version can be installed over this one.
+  [ "${NEW_KEY:-}" = 1 ] || { echo "error: $keys has no release.p12. Put the signing key of the earlier versions there, or phones will refuse
+       this version as an update. For an app that is not an update, NEW_KEY=1 makes a new key." >&2; exit 2; }
   ( umask 077; mkdir -p "$keys"; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$keys/password"
     printf '*\n' > "$keys/.gitignore" )
   keytool -genkeypair -keystore "$keys/release.p12" -storetype PKCS12 -storepass:file "$keys/password" -alias release \

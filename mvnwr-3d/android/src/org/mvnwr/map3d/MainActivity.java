@@ -3,6 +3,8 @@ package org.mvnwr.map3d;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
+import android.app.UiModeManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.res.ColorStateList;
@@ -10,6 +12,7 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -42,6 +45,8 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -53,6 +58,7 @@ import java.util.regex.Pattern;
  *  - navigator.userAgent ends with " MVNWRApp/1.0".
  *  - CSS variables --inset-top, --inset-right, --inset-bottom and --inset-left on the root element: the space taken by the
  *    system bars and the camera cut-out, in CSS pixels. After each change the window gets an "insetschange" event.
+ *    --letters is the letter size chosen on the phone (1 = normal, up to 1.3); all letters of the page grow with it.
  *    While the keyboard is open the page is shorter and --inset-bottom is 0.
  *  - window.appBack(): called for the back button and the back gesture. Return true when the page has used it (closed a
  *    panel); with anything else the app goes to the background.
@@ -67,6 +73,11 @@ import java.util.regex.Pattern;
  *    Android 13 and later can then show its own preview of the home screen during the back gesture. A page that never
  *    does this is simply asked through appBack() each time.
  *  - Optional: fetch('/shell?awake=1') keeps the screen on, fetch('/shell?awake=0') lets it go dark again as usual.
+ *  - Optional: fetch('/shell?look=dark'), light or auto: the look chosen in the page, so that the opening screen and the
+ *    app's own windows have it too.
+ *  - Optional: fetch('/shell?slider=top,bottom'), in CSS pixels, empty when there is none: across the screen at this height
+ *    a finger moves a slider, and Android does not take the movement for its back gesture.
+ *  - The address ends with #calm after the map has stopped several times: the page should start with its simplest view.
  *  - Save what matters (map position, choices) in localStorage or after the # of the address: Android may stop the page
  *    while the app is in the background. The app then loads it again, with the same part after the #.
  */
@@ -78,6 +89,9 @@ public final class MainActivity extends Activity {
     private static final String STATE_URL = "url";
     private static final String STATE_EVEN_IF_OLD = "evenIfOld";
     private static final String STATE_SECOND_TRY = "secondTry";
+
+    private static final String PREFS = "app";
+    private static final String LOOK = "look";
 
     /** Address of the optional messages from the page, see above. */
     private static final String SHELL_PATH = "/shell";
@@ -97,11 +111,11 @@ public final class MainActivity extends Activity {
             + "catch(e){console.error(e);return false}})(%d)";
 
     private static final String PUT_INSETS =
-            "(function(t,r,b,l){function put(){var e=document.documentElement;if(!e)return false;var s=e.style;"
+            "(function(t,r,b,l,z){function put(){var e=document.documentElement;if(!e)return false;var s=e.style;"
             + "s.setProperty('--inset-top',t+'px');s.setProperty('--inset-right',r+'px');"
-            + "s.setProperty('--inset-bottom',b+'px');s.setProperty('--inset-left',l+'px');"
+            + "s.setProperty('--inset-bottom',b+'px');s.setProperty('--inset-left',l+'px');s.setProperty('--letters',z);"
             + "window.dispatchEvent(new Event('insetschange'));return true}"
-            + "if(!put())new MutationObserver(function(m,o){if(put())o.disconnect()}).observe(document,{childList:true})})(%s,%s,%s,%s)";
+            + "if(!put())new MutationObserver(function(m,o){if(put())o.disconnect()}).observe(document,{childList:true})})(%s,%s,%s,%s,%s)";
 
     private static final String READ_THEME_COLOR =
             "(function(){var m=document.querySelector('meta[name=\"theme-color\"]');return m?m.content:''})()";
@@ -239,7 +253,7 @@ public final class MainActivity extends Activity {
     private void startMap() {
         root.removeAllViews();
         message = null;
-        setBarIcons(getResources().getBoolean(R.bool.light)); // until the page says otherwise
+        setBarIcons(inLook(this).getResources().getBoolean(R.bool.light)); // until the page says otherwise
         WebView w;
         try {
             w = new WebView(this);
@@ -302,7 +316,7 @@ public final class MainActivity extends Activity {
         s.setSupportMultipleWindows(false); // links with target="_blank" then arrive in shouldOverrideUrlLoading too
         s.setJavaScriptCanOpenWindowsAutomatically(false);
 
-        w.setBackgroundColor(getColor(R.color.paper));
+        w.setBackgroundColor(inLook(this).getColor(R.color.paper));
         w.setOverScrollMode(View.OVER_SCROLL_NEVER);
         w.setVerticalScrollBarEnabled(false);
         w.setHorizontalScrollBarEnabled(false);
@@ -354,7 +368,7 @@ public final class MainActivity extends Activity {
 
     private void showStopped() {
         dropPage();
-        url = AssetSite.START;
+        url = AssetSite.START + "#calm"; // the view that was open may have been too much for this phone
         showMessage(getString(R.string.stopped_text), R.string.start_again, () -> restart(false), 0, null);
     }
 
@@ -394,7 +408,13 @@ public final class MainActivity extends Activity {
                 String icons = u.getQueryParameter("icons");
                 String awake = u.getQueryParameter("awake");
                 String color = u.getQueryParameter("color");
-                ui.post(() -> onHint(back, icons, awake, color));
+                String look = u.getQueryParameter("look");
+                String slider = u.getQueryParameter("slider");
+                ui.post(() -> {
+                    onHint(back, icons, awake, color);
+                    if (look != null) onLook(look);
+                    if (slider != null) onSlider(slider);
+                });
                 return AssetSite.status(204, "No Content");
             }
             return site.answer(request);
@@ -413,6 +433,7 @@ public final class MainActivity extends Activity {
             location.forget();
             hookBack(true);
             keepScreenOn(false);
+            onSlider("");
             putInsets(v);
         }
 
@@ -460,6 +481,44 @@ public final class MainActivity extends Activity {
     private void onThemeColor(String css) {
         Boolean light = isLight(css);
         if (light != null) setBarIcons(light);
+    }
+
+    /** The look chosen in the page: "light", "dark", or "auto" for the one of the phone. */
+    private void onLook(String look) {
+        if (!"light".equals(look) && !"dark".equals(look)) look = "auto";
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString(LOOK, look).apply();
+        if (Build.VERSION.SDK_INT >= 31) {
+            UiModeManager m = getSystemService(UiModeManager.class);
+            if (m != null) {
+                m.setApplicationNightMode("dark".equals(look) ? UiModeManager.MODE_NIGHT_YES
+                        : "light".equals(look) ? UiModeManager.MODE_NIGHT_NO : UiModeManager.MODE_NIGHT_AUTO); // here "auto" means: as the phone
+            }
+        }
+        paintBackground();
+    }
+
+    /** The resources in the look chosen in the page; before Android 12 the phone does not know about that choice. */
+    static Context inLook(Activity a) {
+        String look = a.getSharedPreferences(PREFS, MODE_PRIVATE).getString(LOOK, "auto");
+        if ("auto".equals(look)) return a;
+        Configuration c = new Configuration(a.getResources().getConfiguration());
+        c.uiMode = (c.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                | ("dark".equals(look) ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+        return a.createConfigurationContext(c);
+    }
+
+    /** "top,bottom" in CSS pixels, or empty. */
+    private void onSlider(String band) {
+        if (Build.VERSION.SDK_INT < 29) return;
+        List<Rect> none = Collections.emptyList();
+        try {
+            String[] at = band.split(",");
+            float dp = getResources().getDisplayMetrics().density;
+            root.setSystemGestureExclusionRects(at.length != 2 ? none : Collections.singletonList(
+                    new Rect(0, Math.round(Float.parseFloat(at[0]) * dp), root.getWidth(), Math.round(Float.parseFloat(at[1]) * dp))));
+        } catch (NumberFormatException e) {
+            root.setSystemGestureExclusionRects(none);
+        }
     }
 
     /** For the time in which the map moves by itself. A page that starts again gives this up. In the background it has no effect. */
@@ -582,7 +641,7 @@ public final class MainActivity extends Activity {
 
     /** What can be seen before the page has drawn itself, and beside it while the window changes its size. */
     private void paintBackground() {
-        int paper = getColor(R.color.paper);
+        int paper = inLook(this).getColor(R.color.paper);
         root.setBackgroundColor(paper);
         if (web != null) web.setBackgroundColor(paper);
     }
@@ -655,7 +714,8 @@ public final class MainActivity extends Activity {
     private void putInsets(WebView w) {
         float dp = getResources().getDisplayMetrics().density; // one CSS pixel is one dp here
         w.evaluateJavascript(String.format(Locale.ROOT, PUT_INSETS,
-                css(insetTop / dp), css(insetRight / dp), css(insetBottom / dp), css(insetLeft / dp)), null);
+                css(insetTop / dp), css(insetRight / dp), css(insetBottom / dp), css(insetLeft / dp),
+                css(textZoom(getResources().getConfiguration()) / 100f)), null);
     }
 
     private static String css(float v) {
@@ -675,7 +735,7 @@ public final class MainActivity extends Activity {
 
     private void showMessage(String text, int button1, Runnable action1, int button2, Runnable action2) {
         message = () -> showMessage(text, button1, action1, button2, action2);
-        setBarIcons(getResources().getBoolean(R.bool.light));
+        setBarIcons(inLook(this).getResources().getBoolean(R.bool.light));
         root.removeAllViews();
         int dp = Math.round(getResources().getDisplayMetrics().density);
         LinearLayout box = new LinearLayout(this);
@@ -685,7 +745,7 @@ public final class MainActivity extends Activity {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextSize(18);
-        t.setTextColor(getColor(R.color.ink));
+        t.setTextColor(inLook(this).getColor(R.color.ink));
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, 0, 0, 24 * dp);
         box.addView(t);

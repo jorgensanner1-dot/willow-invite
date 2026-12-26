@@ -16,8 +16,15 @@ export const whenLookChanges = f => { heard = f; };
 function apply() {
   const dark = isDark(), before = root.dataset.look;
   root.dataset.look = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#23251D' : '#F2EAD8';
+  tint();
   if (before !== root.dataset.look) heard(dark);
+}
+
+let sky = false;
+/** The colour that tells the phone whether its clock and battery signs must be dark or light. A photo is bright in both looks, the sky above it is not. */
+export function tint(seesSky = sky) {
+  sky = seesSky;
+  document.querySelector('meta[name="theme-color"]').content = isDark() && (sky || !document.body.classList.contains('photo')) ? '#23251D' : '#F2EAD8';
 }
 
 phone.addEventListener('change', apply);

@@ -82,6 +82,7 @@ final class LocationGate {
         boolean allowed = granted(ACCESS_FINE_LOCATION) || granted(ACCESS_COARSE_LOCATION);
         SharedPreferences prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (allowed) {
+            askedForPrecise = true; // "approximate" is what the user wants: do not ask again before the next start
             prefs.edit().remove(REFUSED_FOR_GOOD).apply();
             finish(true);
             return;
@@ -145,7 +146,7 @@ final class LocationGate {
 
     private void show(int title, int text, Intent settings) {
         if (activity.isFinishing() || (dialog != null && dialog.isShowing())) return;
-        boolean light = activity.getResources().getBoolean(R.bool.light);
+        boolean light = MainActivity.inLook(activity).getResources().getBoolean(R.bool.light);
         dialog = new AlertDialog.Builder(activity, light
                 ? android.R.style.Theme_DeviceDefault_Light_Dialog_Alert : android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(title)

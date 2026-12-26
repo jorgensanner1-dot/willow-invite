@@ -11,7 +11,7 @@ export const whenSheetChanges = f => { onChange = f; };
 
 /** How much of the map the sheet covers, in pixels. */
 export function covered() {
-  if (box.hidden) return { bottom: 62, left: 0 };
+  if (box.hidden) return { bottom: $('dock').offsetHeight || 62, left: 0 };
   if (wide()) return { bottom: 0, left: box.offsetLeft + box.offsetWidth };
   return { bottom: Math.min(visible(), innerHeight * 0.62), left: 0 };
 }

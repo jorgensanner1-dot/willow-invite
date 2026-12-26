@@ -29,7 +29,7 @@ const SAME = Object.fromEntries([
 /** The beginnings of words that count as a hit for a typed word: the word itself, also when it was typed in the plural, and words for the same thing. */
 function beginnings(word) {
   const one = word.length > 3 ? word.replace(/ies$/, '').replace(/(sh|ch|x|ss)es$/, '$1').replace(/([^s])s$/, '$1') : word;
-  const same = SAME[one] || (one.length > 3 && SAME[Object.keys(SAME).find(k => k.startsWith(one))]) || [];
+  const same = (Object.hasOwn(SAME, one) && SAME[one]) || (one.length > 3 && SAME[Object.keys(SAME).find(k => k.startsWith(one))]) || [];
   return [one, ...same];
 }
 const has = (text, starts) => starts.some(s => text.includes(' ' + s));

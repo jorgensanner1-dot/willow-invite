@@ -49,6 +49,17 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
     el('div', { class: 'keys' }, playButton, calm ? null : speedButton));
   panel.hidden = false;
   app.arrange();
+  apart();
+
+  /** A name under the slider that would touch the next one is left out; its small mark stays. */
+  function apart() {
+    let edge = Infinity;
+    for (const n of [...panel.querySelectorAll('.ticks span')].reverse()) {
+      const r = n.getBoundingClientRect(), fits = r.right + 6 <= edge;
+      n.style.color = fits ? '' : 'transparent';
+      if (fits) edge = r.left;
+    }
+  }
 
   function button() {
     playButton.replaceChildren(icon(playing ? PAUSE : PLAY), playing ? 'Pause' : d >= path.length - 1 ? 'Again' : 'Go');
@@ -138,16 +149,15 @@ export function fly({ map, app, line, start = 0, describe, marks = [], camera, m
   const touched = e => {                           // a finger on the map takes over
     if (!e.originalEvent) return;
     away = true;
-    if (!playing) return clearTimeout(timer);
+    if (playing) map.setCenterClampedToGround(true);
     pause();
-    map.setCenterClampedToGround(true);
   };
   map.on('dragstart', touched);
   map.on('rotatestart', touched);
   map.on('pitchstart', touched);
   map.on('zoomstart', touched);
 
-  current = { stop, pause, redraw: () => { if (!playing && !away) draw(0); } };
+  current = { stop, pause, redraw: () => { apart(); if (!playing && !away) draw(0); } };
   button();
   playButton.focus({ preventScroll: true });
   draw(0, 1600);

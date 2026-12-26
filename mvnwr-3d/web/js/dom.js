@@ -7,7 +7,7 @@ export function el(tag, props = {}, ...children) {
   for (const [k, v] of Object.entries(props)) {
     if (v === undefined || v === null || v === false) continue;
     if (k === 'class') n.className = v;
-    else if (k === 'onclick' || k === 'oninput' || k === 'onchange') n[k] = v;
+    else if (k === 'onclick' || k === 'oninput' || k === 'onchange' || k === 'ontoggle') n[k] = v;
     else if (k === 'style') n.style.cssText = v;
     else n.setAttribute(k, v === true ? '' : v);
   }
@@ -51,9 +51,10 @@ export const ticks = list => el('div', { class: 'ticks', 'aria-hidden': 'true' }
   list.map(t => el('span', { class: t.at < 0.07 ? 'first' : t.at > 0.96 ? 'last' : null, style: 'left:' + t.at * 100 + '%' }, t.words)));
 
 let noteTimer;
-export function note(words, ms = 4200) {
+/** `button` is an action that the message offers: [words, function]. */
+export function note(words, ms = 4200, button) {
   const n = $('note');
-  n.textContent = words;
+  n.replaceChildren(words, button ? el('button', { type: 'button', onclick: () => { n.hidden = true; button[1](); } }, button[0]) : '');
   n.hidden = false;
   clearTimeout(noteTimer);
   noteTimer = setTimeout(() => { n.hidden = true; }, ms);

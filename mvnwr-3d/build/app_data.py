@@ -62,12 +62,65 @@ MORE = {                                                    # sentences from the
     "T202": "It floods at times.",
     "T214": "It is suitable for wheelchairs.",
     "T217": "Open water lies between the two parts.",
-    "T216": "The dashed part of the line on the map is on that land.",
+    "T216": "On the map the part on that land is dashed.",
     "T213": "Riders need a state horse pass.",
 }
+MORE_AT = {"th-bluff-park": "The phone number is that of Carver City Hall. For questions about the trail call the refuge, 952-854-5900."}
+SHORT = {"T303": "Two routes, 2.8 and 3.8 miles one way", "T217": "Two parts, 0.5 miles in all", "T204": "Several paths, 2.6 miles in all", "T301": "1.9 miles one way", "T212": "3.5 miles one way"}      # where the first line of a card needs more than one number
+GOES_ON = {"T100", "T305", "T212", "T209", "T216"}          # the refuge's map data has only a part of these trails
 START = {"T201": ["th-blue-lake", "th-wilkie-west"], "T500": ["th-riverfront", "th-caspersen"]}
 NEAR = {"th-pond-dakota": ["bluff-trail"]}                  # a path leads from the park to the trail
+# Words that are changed in all texts of the cards: old, new. A pair that fits nowhere is reported.
+PLAIN = [
+    ("Minnesota DNR", "Minnesota Department of Natural Resources"),
+    ("the METRO Blue Line,", "the light-rail train METRO Blue Line,"),
+    ("the National Register of Historic Places because", "the National Register of Historic Places (the national list of historic places) because"),
+    ("with five arched truss sections", "with five sections, each held by an arched steel frame"),
+    ("reached by a walk of 0.3 miles from the parking area", "reached by a walk of 0.3 miles from the parking lot Wilkie, Stagecoach Road"),
+    ("near Stagecoach Road, with 15 spaces.", "near Stagecoach Road, with 15 spaces. Maps of the refuge also call it Old County Road 18."),
+    ("the 145th Street parking lot", "the parking lot Louisville Swamp North on 145th Street"),
+    ("Gehl-Mittelstead", "Gehl-Mittelsted"),
+    ("between Highway 9 in Jordan and 145th Street", "between County Road 9 near Jordan and 145th Street"),
+    ("the Highway 9 bridge", "the County Road 9 bridge"), ("south of Highway 9,", "south of County Road 9,"),
+    ("County Road 19 (Highway 19)", "Highway 19"), ("Highway 19 (County Road 19)", "Highway 19"),
+    ("This land belongs to the state recreation area,", "This land belongs to the Minnesota Valley State Recreation Area,"),
+    ("the Lawrence Unit of the state recreation area, which also has trails, a picnic shelter and a campground for horse riders.",
+     "the Lawrence Unit of the Minnesota Valley State Recreation Area, which also has trails, a picnic shelter and a campground for horse riders. That is state land and not the refuge's St. Lawrence Unit."),
+    ("see the refuge's Trails page or call", "see the refuge's page about its trails (fws.gov) or call"),
+    ("horses and snowmobiles are only for the state trail (closed here, says a state notice of May 2026)", "horses and snowmobiles are allowed only on the state trail, which the state listed as closed here in May 2026"),
+    ("A paved parking lot with 43 spaces beside a boat landing", "A paved parking lot, with long spaces for cars with trailers, beside a boat landing"),
+    ("Monument beside the path north of the boat landing.", "A monument stands beside the path north of the boat landing. The refuge's map data does not say what it is for."),
+    ("holiday hours can differ.", "holiday hours can differ. For later dates see mnhs.org/fortsnelling."),
+    ("through January 3, 2027.", "through January 3, 2027. For later dates see arb.umn.edu/hours."),
+    (' The docks at the landing are out of the water for the winter.', ""),
+]
+MOUTH = (r"(\d+)(?:\.\d+)? river miles above its mouth", r"\1 miles by river before it joins the Mississippi")
+UNTIL = {"The Old Cedar Avenue boardwalk": "2027-03-31", "The Minnesota River Greenway is closed at the bridge": "2027-01-31"}      # last day on which a notice without an end is shown
+DOCKS = {"text": "The docks at Jens Caspersen Landing are out of the water for the winter.", "as_of": "2026-12-24", "until": "2027-04-30", "about": ["Jens Caspersen Landing"], "src": ["s97", "s6"]}
 used = set()
+
+
+def plain_words(app):
+    fits = dict.fromkeys([a for a, _ in PLAIN]+["miles above its mouth"], 0)
+
+    def go(v):
+        if isinstance(v, dict):
+            return {k: go(x) if k not in ("src", "id", "url") else x for k, x in v.items()}
+        if isinstance(v, list):
+            return [go(x) for x in v]
+        if isinstance(v, str):
+            for a, b in PLAIN:
+                if a in v:
+                    fits[a] += 1
+                    v = v.replace(a, b)
+            v, n = re.subn(*MOUTH, v)
+            fits["miles above its mouth"] += n
+        return v
+    out = {k: go(v) if k in ("refuge", "notices", "units", "trails", "places") else v for k, v in app.items()}
+    for a, n in fits.items():
+        if not n:
+            print("   PLAIN WORDS fit nowhere:", a)
+    return out
 
 
 def said(key, field, text):
@@ -105,8 +158,18 @@ def length(official, note):
             note = n+". "+note
     elif note.startswith("Loop"):
         note = "A loop"+note[4:]
+    if official or note.startswith("A loop") or "one way" in note:      # one length is enough here; the drawing on the card explains the length of the line
+        note = re.sub(r" ?The lines? on the map measures? [\d.]+ miles( in all)?\.?", "", note)
     note = re.sub(r"(measures? |has only |the first )(\d+\.\d+)", lambda m: m[1]+f"{round(float(m[2]), 1):g}", note)
     return note.strip().rstrip(".")
+
+
+def first_line(number, miles, note, route):
+    """What the first line of a trail's card says about its length: always whether it is one way or a loop."""
+    if number in SHORT:
+        return SHORT[number]
+    n = f"{miles:g} mile"+("" if miles == 1 else "s")
+    return "Loop of "+n if (note or "").startswith("Loop") or (route or "").lower() == "loop" else n+" one way"
 
 # ---------- heights ----------
 dem, grid = np.load(os.path.join(GRID, "dem13.npy"), mmap_mode="r"), np.load(os.path.join(GRID, "dem13_grid.npy"))
@@ -242,13 +305,20 @@ for name, g in T.groupby("name", sort=False):
         way = way.reverse() if a > b+60 else way
     unit = next((u for u in g.unit if u), "")
     dogs = "Call 952-854-5900 before you bring a dog, because part of the trail crosses a state natural area" if r.number == "T100" else r.dogs
-    t = {"id": slug(name), "name": r.label, "unit": slug(unit) if unit else None, "miles": fact.get("miles_official") or round(float(r.miles), 2), "drawn": round(float(r.miles), 2),
+    drawn = geom.length/1609.344
+    miles = fact.get("miles_official") or round(drawn, 1)
+    t = {"id": slug(name), "name": r.label, "unit": slug(unit) if unit else None, "miles": miles, "short": first_line(r.number, miles, fact.get("length_note"), r.route), "official": bool(fact.get("miles_official")) or None, "goesOn": r.number in GOES_ON or None, "drawn": round(drawn, 2),
          "length": length(fact.get("miles_official"), fact.get("length_note")) or None, "surface": fact.get("surface") or r.surface or None,
          "uses": [{"Hiking": "walking", "Biking": "bicycles", "Horseback riding": "horses", "Cross-country skiing": "cross-country skiing", "Snowshoeing": "snowshoes", "Snowmobiling": "snowmobiles"}[x] for x in fact["uses"]],
-         "level": (r.difficulty or "").lower() or None, "route": (r.route or "").lower() or None, "dogs": dogs or None, "manager": r.manager or None, "start": r.trailhead or None, "startAt": begin, "beyond": bool(g.private.any()) or None,
+         "level": (r.difficulty or "").lower() or None, "dogs": dogs or None, "manager": None if r.number == "T216" else r.manager or None, "start": r.trailhead or None, "startAt": begin, "beyond": bool(g.private.any()) or None,
          "text": fact["summary"], "note": " ".join(filter(None, [said(r.number, "good_to_know", fact.get("good_to_know")), MORE.get(r.number)])) or None, "src": fact["src"]}
-    simple = [s.simplify(1.5) for s in getattr(merged, "geoms", [merged])]
-    t["lines"] = [pts(lonlat(s)) for s in simple]
+    if not t["official"] and r.number != "T303" and " from " not in (t["length"] or ""):          # the refuge gives no length for this one
+        t["length"] = t["short"]+", measured on this map"
+    for key, rows in (("lines", g[g.private != 1]), ("dashed", g[g.private == 1])):      # dashed: on private or city land
+        if len(rows):
+            one = unary_union(list(rows.geometry))
+            one = linemerge(one) if one.geom_type != "LineString" else one
+            t[key] = [pts(lonlat(s.simplify(1.5))) for s in getattr(one, "geoms", [one])]
     t["path"] = pts(lonlat(way.simplify(1.0)))
     t["pathMiles"] = round(way.length/1609.344, 2)
     t["frame"] = frame(merged)
@@ -295,7 +365,7 @@ for p in everything:
     seen.add(i)
     f = f_place.get(i)
     u = (p.get("unit") or (f or {}).get("unit") or "").replace(" Unit", "")
-    note, ways = trails_from(i, p.get("note") or "", u, spots[i]) if p["kind"] in ("trailhead", "visitor_center") else (p.get("note") or "", [])
+    note, ways = trails_from(i, p.get("note") or "", u, spots[i]) if p["kind"] in ("trailhead", "visitor_center", "entrance") else (p.get("note") or "", [])
     lot = re.search(r"(\d+) (?:gravel )?parking (spaces(?:, \d+ of them accessible)?)", note)
     lot = lot and f"{lot[1]} {lot[2]}"
     if f:
@@ -304,9 +374,10 @@ for p in everything:
             lot = None                                      # the sentence above already gives the number
     else:
         text, more, lot = said(i, "note", note), None, None
+    more = " ".join(filter(None, [more, MORE_AT.get(i)])) or None
     places.append({k: v for k, v in {
         "id": i, "name": p["name"], "kind": "natural" if i in ("glacial-erratic", "carver-rapids", "pike-island") else p["kind"], "at": [round(p["lon"], 6), round(p["lat"], 6)], "unit": slug(u) if u in order else None,
-        "address": (f and f.get("address")) or p.get("address"), "phone": (f and f.get("phone")) or p.get("phone"), "hours": said(i, "hours", f and f.get("hours")), "parking": lot, "text": text, "note": more,
+        "address": (f and f.get("address")) or p.get("address"), "phone": "952-448-5353" if i == "th-bluff-park" else (f and f.get("phone")) or p.get("phone"), "hours": said(i, "hours", f and f.get("hours")), "parking": lot, "text": text, "note": more,
         "trails": ways, "src": f["src"] if f else []}.items() if v})
 print(len(places), "places,", sum(1 for p in places if p.get("src")), "with sources")
 
@@ -326,6 +397,10 @@ def bridge(n):
     """MN 41 bridge, Chaska -> Highway 41 bridge; MN 77 Cedar Avenue Bridge -> Cedar Avenue Bridge, Highway 77"""
     if n == "County Road 11 bridge, near Jordan":           # number 11 in Carver County, 9 in Scott County
         return "County Road 9 and 11 bridge near Jordan"
+    if n == "US 169 Bloomington Ferry Bridge":              # the refuge's bridge for walkers half a mile farther on has the same name
+        return "Highway 169 bridge"
+    if n.startswith("Merriam Junction"):
+        return "Merriam Junction trail bridge, not yet open all the way"
     n = n.split(",")[0]
     m = re.match(r"((?:MN|US|/|\d+| )+) (.*Bridge)$", n)
     if m:
@@ -344,18 +419,23 @@ print("river", round(total, 1), "miles,", len(river_out["line"]), "points;", len
 # ---------- units ----------
 UPLAND, BIRDS = "upland game (such as pheasants, turkeys and rabbits)", "migratory birds (such as ducks and geese)"
 HUNT = {                                                    # the refuge's table of hunting methods, written out as sentences
-    "Bow, or firearms with shot shells: upland game and migratory birds. Bow only: deer and bear.": f"{UPLAND} and {BIRDS} may be hunted with a bow or with a gun that fires shot shells. Deer and bear may be hunted with a bow only.",
-    "Bow, or shotgun with shot shells: upland game and migratory birds. Bow only: deer and bear.": f"{UPLAND} and {BIRDS} may be hunted with a bow or with a shotgun that fires shot shells. Deer and bear may be hunted with a bow only.",
+    "Bow, or firearms with shot shells: upland game and migratory birds. Bow only: deer and bear.": f"{UPLAND} and {BIRDS} may be hunted with a bow or with a gun loaded with small pellets (shot shells), not with single bullets. Deer and bear may be hunted with a bow only.",
+    "Bow, or shotgun with shot shells: upland game and migratory birds. Bow only: deer and bear.": f"{UPLAND} and {BIRDS} may be hunted with a bow or with a shotgun loaded with small pellets (shot shells), not with single bullets. Deer and bear may be hunted with a bow only.",
     "Bow only: deer, bear and upland game.": f"deer, bear and {UPLAND} may be hunted with a bow only.",
     "Bow or firearms: deer, bear, upland game, crows and migratory birds.": f"deer, bear, {UPLAND}, crows and {BIRDS} may be hunted with a bow or with a gun.",
-    "Firearms with shot shells: waterfowl only. Bow only: deer, bear and upland game.": f"ducks, geese and other waterfowl may be hunted with a gun that fires shot shells. Deer, bear and {UPLAND} may be hunted with a bow only.",
+    "Firearms with shot shells: waterfowl only. Bow only: deer, bear and upland game.": f"ducks, geese and other waterfowl may be hunted with a gun loaded with small pellets (shot shells), not with single bullets. Deer, bear and {UPLAND} may be hunted with a bow only.",
     "Hunting is not allowed here.": "hunting is not allowed.",
     "No public hunting.": "there is no public hunting.",
     "No public hunting. A few special hunts are reserved for selected groups and are not open to the public.": "there is no public hunting. A few special hunts are held for selected groups.",
 }
 
 
+DO = {"Birdwatching and photography": ["birdwatching", "photography"], "Visitor center": ["seeing the exhibits in the visitor center"]}
+
+
 def hunt_words(u, r):
+    if u == "San Francisco":
+        return "", "There is no public hunting here. One of the refuge's maps says that a special permit is needed, so call 952-854-5900 with questions."
     area = r.name.replace(u+" Unit, ", "").replace(u+" Unit", "")
     if area == "no-hunting areas":
         return "", "Some parts of this unit are closed to hunting."
@@ -365,6 +445,15 @@ def hunt_words(u, r):
     return area, s if area else s[0].upper()+s[1:]
 
 
+def shares(u):
+    """Acres by the kind of ownership, rounded so that they add up to the number at the top of the card."""
+    whole, parts = round(float(units_g[units_g.unit == u].acres.iloc[0])), {s: round(float(v)) for s, v in status[u].items()}
+    big = max(parts, key=parts.get)
+    assert abs(whole-sum(parts.values())) < 4, (u, whole, parts)
+    parts[big] += whole-sum(parts.values())
+    return parts
+
+
 hunting = layer("hunting") if os.path.exists(os.path.join(SRC, "hunting.gpkg")) else None
 units = []
 shapes = []
@@ -372,7 +461,14 @@ for u in order:
     g = units_g[units_g.unit == u].geometry.iloc[0]
     f = f_unit[u]
     big = unary_union([p for p in getattr(g, "geoms", [g]) if p.area > .02*g.area])
+    report = "Named in a 2015 report to the state for this and several other units together."
     see = [[s["name"], s.get("note") or ""] for s in f["see"]]
+    same = [n for n, w in see if w == report]                # the same remark once instead of two or three times
+    if same:
+        k = next(i for i, x in enumerate(see) if x[1] == report)
+        words = " and ".join(same).split(" and ")
+        see = [x for x in see if x[1] != report]
+        see.insert(k, [", ".join([words[0], *map(small, words[1:-1])])+" and "+small(words[-1]), "A 2015 report says that the land added here and at several other units helps these animals."])
     hunt = [] if hunting is None else [dict(zip(("area", "text"), hunt_words(u, r)), open=r.access) for r in hunting[hunting.unit == u].drop(columns="geometry").itertuples(index=False)]
     for k, h in enumerate(hunt):                            # each explanation in brackets is needed once
         for words in (UPLAND, BIRDS):
@@ -381,8 +477,8 @@ for u in order:
     a = next((x for x in along if x["unit"] == slug(u)), None)
     lab = lonlat(labels_g.loc[u].geometry)
     units.append({k: v for k, v in {
-        "id": slug(u), "name": u, "acres": round(float(units_g[units_g.unit == u].acres.iloc[0])), "land": {s: round(float(v)) for s, v in status[u].items()},
-        "near": both(f["near"]), "text": f["summary"], "see": see, "do": [small(d) for d in f["do"]], "access": f["access"], "know": said(u, "good_to_know", f.get("good_to_know")), "hunt": hunt or None,
+        "id": slug(u), "name": u, "acres": round(float(units_g[units_g.unit == u].acres.iloc[0])), "land": shares(u),
+        "near": both(f["near"]), "text": f["summary"], "see": see, "do": [y for d in f["do"] for y in DO.get(d, [small(d)])], "access": f["access"], "know": said(u, "good_to_know", f.get("good_to_know")), "hunt": hunt or None,
         "at": [round(lab.x, 5), round(lab.y, 5)], "frame": frame(big), "mile": a and a["from"], "trails": [t["id"] for t in trails if t["unit"] == slug(u)],
         "places": [p["id"] for p in places if p.get("unit") == slug(u) and p["kind"] not in ("restroom", "kiosk")], "src": f["src"]}.items() if v is not None})
     s = lonlat(g.simplify(4))
@@ -401,7 +497,7 @@ for u in units:
     label("unit", u["name"]+" Unit", u["at"], round(1000-u["acres"]/4), id=u["id"], sub=f"{u['acres']:,} acres")
 for t in towns:
     label("city", t["name"], t["at"], t["rank"], r=t["rank"])
-RANK = {"visitor_center": 0, "boat_launch": 2, "trailhead": 2, "overlook": 3, "historic": 3, "fishing": 4, "picnic": 5, "restroom": 7, "kiosk": 7}
+RANK = {"visitor_center": 0, "boat_launch": 2, "trailhead": 2, "entrance": 2, "overlook": 3, "historic": 3, "fishing": 4, "picnic": 5, "restroom": 7, "kiosk": 7}
 for p in places:
     mark = p["kind"] in ("historic", "park", "landmark", "nature", "natural") and not p.get("unit")
     label("landmark" if mark else "place", p["name"], p["at"], RANK.get(p["kind"], 4), id=p["id"], icon=p["kind"])
@@ -426,7 +522,7 @@ if "name" in pk:
     for (kind, name), g in pk[pk.name.notna() & (pk.name != "")].dissolve(["kind", "name"]).iterrows():
         big = max(getattr(g.geometry, "geoms", [g.geometry]), key=lambda p: p.area)
         q = lonlat(big.representative_point())
-        label("park", name, (q.x, q.y), round(1000-min(990, math.sqrt(g.geometry.area)/3)), k=kind)
+        label("park", re.sub(r" SNA$", " Natural Area", re.sub(r" WMA$", " Wildlife Area", name)), (q.x, q.y), round(1000-min(990, math.sqrt(g.geometry.area)/3)), k=kind)
 
 # ---------- creeks and rivers, for the search ----------
 st = layer("streams")
@@ -449,12 +545,13 @@ def above(stage):
 
 
 flood = {"top": 24, "first": 17, "marks": [
-    {"ft": 0, "tick": "2022"},
-    {"ft": above(702), "tick": "flood", "words": "About where the National Weather Service sets flood stage at Savage", "over": "Above the height that the National Weather Service calls flood stage at Savage"},
-    {"ft": above(714.5), "tick": "2024", "words": "About as high as at Savage on June 28, 2024", "over": "Higher than at Savage on June 28, 2024"},
-    {"ft": above(719.4), "tick": "1965", "words": "About as high as at Savage on April 15, 1965, the record", "over": "Higher than at Savage on April 15, 1965, the record"}],
-    "zero": "This is how high the water stood when the ground was measured. It is lower on most days",
-    "caution": "The same rise is drawn everywhere, and levees, bridges and culverts are left out. A real flood differs from place to place. This is not a forecast. Gauge heights: National Weather Service, Savage."}
+    {"ft": 0, "tick": "map"},
+    {"ft": above(702), "tick": "flood", "words": "About the height at which flooding begins in the city of Savage, says the National Weather Service", "over": "Above the height at which flooding begins in the city of Savage"},
+    {"ft": above(714.5), "tick": "2024", "words": "About as high as the river stood in the city of Savage on June 28, 2024", "over": "Higher than the river stood in the city of Savage on June 28, 2024"},
+    {"ft": above(719.4), "tick": "1965", "words": "About as high as on April 15, 1965, the highest level on record in the city of Savage", "over": "Higher than the highest level on record in the city of Savage, on April 15, 1965"}],
+    "below": "Below the height at which flooding begins in the city of Savage",
+    "zero": "This is how high the water stood when the ground was measured, in May 2022 (near Blakeley and Henderson in spring 2021). It is lower on most days",
+    "caution": "The same rise is drawn everywhere. Flood walls (levees), bridges and pipes under roads are left out, so a real flood differs from place to place. The water heights were measured in Savage by the National Weather Service."}
 # ---------- notices ----------
 def cards(name):
     """The cards that a notice belongs on. The notice about the state trail is about its part in Louisville Swamp."""
@@ -468,16 +565,18 @@ def cards(name):
 
 ref = facts["refuge"]
 notices = []
-for n in ref["notices"]:
+for n in ref["notices"]+[DOCKS]:
+    n["until"] = n.get("until") or next((d for start, d in UNTIL.items() if n["text"].startswith(start)), None)
     text = said(n["about"][0], "notice", n["text"])
     still = "2026-12-25" if n["text"] != text else None     # the sentence about when it was still shown becomes the small line below the notice
     notices.append({k: v for k, v in {"text": text, "asOf": n["as_of"], "still": still, "until": n.get("until"), "on": sorted({c for a in n["about"] for c in cards(a)}), "src": n["src"]}.items() if v})
 notices.sort(key=lambda n: "closed" not in n["text"])       # what is closed comes first
 for c in set(CHANGE)-used:
     print("   WORDING not used:", c)
-app = {"refuge": {"text": ref["summary"], "hours": ref["hours"], "fees": ref["fees"], "rules": [[r["topic"], r["text"]] for r in ref["rules"]], "phone": ref["phone"], "url": ref["url"], "hunting": next(s["url"] for s in sources.values() if s["title"].startswith("Hunting and fishing brochure")), "src": ref["src"]},
+app = {"refuge": {"text": ref["summary"]+" The refuge is not one piece of land. It has 13 separate areas, which are called units.", "hours": ref["hours"], "fees": ref["fees"], "rules": [[r["topic"], r["text"]] for r in ref["rules"]], "phone": ref["phone"], "url": ref["url"], "hunting": next(s["url"] for s in sources.values() if s["title"].startswith("Hunting and fishing brochure")), "src": ref["src"]},
        "notices": notices, "units": units, "trails": trails, "places": places, "towns": [{k: t[k] for k in ("name", "kind", "at")} for t in towns], "streams": streams, "river": river_out, "flood": flood,
        "about": json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "about.json"))), "sources": sources}
+app = plain_words(app)
 app["credits"] = app["about"].pop("credits")
 app["about"] = app["about"]["text"]
 
