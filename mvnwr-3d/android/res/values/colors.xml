@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The colours of the printed wall map. res/values-night has the ones for the phone's dark mode. -->
+<resources>
+    <color name="paper">#F2EAD8</color>
+    <color name="ink">#33402B</color>
+    <color name="accent">#4D6B3C</color>
+
+    <color name="button">#4D6B3C</color>
+    <color name="on_button">#F2EAD8</color>
+
+    <!-- Behind the three navigation buttons on Android 8 and 9, which add no shade of their own: for a light page, a dark page. -->
+    <color name="shade_light">#CCF2EAD8</color>
+    <color name="shade_dark">#CC1D1F18</color>
+</resources>

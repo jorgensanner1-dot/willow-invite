@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Some of these attributes are newer than Android 8. A phone ignores the ones it does not know. -->
+<resources>
+    <style name="Base" parent="@android:style/Theme.Material.Light.NoActionBar" />
+
+    <style name="AppTheme" parent="Base">
+        <!-- What WebView tells the page as prefers-color-scheme comes from these two and from nothing else. -->
+        <item name="android:isLightTheme">@bool/light</item>
+        <item name="isLightTheme">@bool/light</item>
+
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:colorBackground">@color/paper</item>
+        <item name="android:colorPrimary">@color/paper</item>
+        <item name="android:colorPrimaryDark">@color/paper</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/light</item>
+        <item name="android:windowLightNavigationBar">@bool/light</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <!-- Some phones darken light apps by themselves; the map has its own dark look and must keep its colours. -->
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:windowSplashScreenBackground">@color/paper</item>
+    </style>
+</resources>

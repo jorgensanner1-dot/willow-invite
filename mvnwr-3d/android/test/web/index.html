@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#F2EAD8">
+<title>Shell test</title>
+<link rel="stylesheet" href="style.css">
+<script>
+  // When are the inset values there? Before the page is drawn for the first time?
+  window.T0 = performance.now(); window.early = [];
+  const seen = where => early.push(where + ':' + (document.documentElement.style.getPropertyValue('--inset-top') || 'none') + '@' + Math.round(performance.now()));
+  seen('head'); document.addEventListener('DOMContentLoaded', () => seen('dom'));
+  requestAnimationFrame(() => { seen('frame1'); requestAnimationFrame(() => seen('frame2')); });
+</script>
+</head>
+<body>
+<div id="edge"></div>
+<main>
+  <h1>Shell test <small id="count"></small></h1>
+  <div id="row"><canvas id="gl" width="120" height="90"></canvas><p id="font">Font from the APK: River 123</p><img id="svg" src="img/bend.svg" width="60" height="60" alt=""></div>
+  <ul id="log"></ul>
+  <p class="buttons">
+    <button id="locate">Locate once</button><button id="watch">Watch</button><button id="panelb">Open panel</button>
+    <a id="ext" href="https://www.fws.gov/refuge/minnesota-valley">https link</a>
+    <a id="blank" target="_blank" rel="noopener" href="https://www.fws.gov/refuge/minnesota-valley/visit-us">new-window link</a>
+    <a id="http" href="http://example.com/">http link</a>
+    <a id="geo" href="geo:44.859841,-93.216298?q=44.859841,-93.216298(Visitor+Center)">geo link</a>
+    <a id="tel" href="tel:+19528545900">tel link</a>
+    <a id="mail" href="mailto:nobody@example.com">mailto link (must do nothing)</a>
+    <a id="intent" href="intent://x#Intent;scheme=http;end">intent link (must do nothing)</a>
+    <a id="broken" href="no-such-page.html">broken inner link (must do nothing)</a>
+    <a id="map" href="maplibre.html">MapLibre page</a>
+    <input id="search" placeholder="keyboard test">
+  </p>
+</main>
+<div id="panel" hidden><p>A panel. The back button must close it, not the app.</p></div>
+<script type="module" src="main.mjs?v=1"></script>
+</body>
+</html>

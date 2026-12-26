@@ -1,0 +1,13 @@
+@font-face { font-family: Test; src: url(fonts/test.woff2) format('woff2'); font-display: block; }
+* { box-sizing: border-box; } html, body { margin: 0; height: 100%; background: #F2EAD8; color: #33402B; font: 14px/1.35 sans-serif; }
+/* red frame: the area the shell says is free of system bars and cut-out */
+#edge { position: fixed; border: 2px solid #c0392b; pointer-events: none; z-index: 5;
+  top: var(--inset-top, 0px); right: var(--inset-right, 0px); bottom: var(--inset-bottom, 0px); left: var(--inset-left, 0px); }
+main { position: absolute; inset: 0; overflow: auto;
+  padding: calc(var(--inset-top, 0px) + 8px) calc(var(--inset-right, 0px) + 10px) calc(var(--inset-bottom, 0px) + 8px) calc(var(--inset-left, 0px) + 10px); }
+h1 { font-size: 18px; margin: 0 0 6px; } #row { display: flex; gap: 10px; align-items: center; } #font { font: 20px Test, monospace; margin: 0; flex: 1; }
+canvas { border: 1px solid #86A9B2; } ul { margin: 6px 0; padding: 0; list-style: none; font: 11px/1.4 monospace; }
+li.ok::before { content: 'OK   '; color: #2d6a1f; font-weight: bold; } li.bad::before { content: 'FAIL '; color: #c0392b; font-weight: bold; } li.info::before { content: 'info '; color: #557; }
+.buttons { display: flex; flex-wrap: wrap; gap: 6px; } .buttons > * { font: 13px sans-serif; padding: 8px 9px; border: 1px solid #4D6B3C; border-radius: 6px; background: #fff; color: #33402B; text-decoration: none; }
+#panel { position: fixed; left: 0; right: 0; bottom: 0; height: 45%; background: #A9BE8B; padding: 16px; z-index: 4; } #panel[hidden] { display: none; }
+@media (prefers-color-scheme: dark) { html, body { background: #1D1F18; color: #ECE5D5; } .buttons > * { background: #2E3127; color: #ECE5D5; } #panel { background: #3A4A2D; } }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Oldest Chrome version inside "Android System WebView" that can run the page. MapLibre GL JS 6 needs 94 (static class blocks). -->
+    <integer name="oldest_web_view">94</integer>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MN Valley 3D</string>
+
+    <string name="open_settings">Open settings</string>
+    <string name="not_now">Not now</string>
+
+    <string name="location_refused_title">This app may not use your location</string>
+    <string name="location_refused_text">To see where you are on the map, open the settings for this app, choose Permissions, then Location, and allow it. Your position is only shown on this phone and is not sent anywhere.</string>
+
+    <string name="location_off_title">Location is turned off on this phone</string>
+    <string name="location_off_text">To see where you are on the map, turn on location in the phone\'s settings, then try again.</string>
+
+    <string name="no_app_for_link">This phone has no app that can open this link.</string>
+
+    <string name="stopped_text">The map stopped working. This can happen when the phone runs out of free memory.</string>
+    <string name="start_again">Start the map again</string>
+
+    <string name="web_view_missing_text">The map cannot be shown, because the part of Android that shows web pages (Android System WebView) is missing, turned off, or being updated right now.</string>
+    <string name="web_view_old_text">The map needs a newer version of the part of Android that shows web pages (Android System WebView). This phone has version %1$d. The map needs version %2$d or newer. The update is free in the Play Store.</string>
+    <string name="open_play_store">Open the Play Store</string>
+    <string name="try_anyway">Try anyway</string>
+</resources>

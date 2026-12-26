@@ -1,0 +1,112 @@
+# Minnesota Valley in 3D
+
+An interactive 3D map of the Minnesota Valley National Wildlife Refuge for a phone. It covers the whole area of the printed
+wall map in [`../mvnwr-map`](../mvnwr-map), from Fort Snelling to Henderson, and the separate Round Lake Unit in Arden Hills,
+with the same colors, lettering and refuge borders.
+
+This is an unofficial map. It was not made or approved by the U.S. Fish and Wildlife Service.
+
+## Two ways to use it
+
+| | Web link | Android app |
+|---|---|---|
+| Where | a private page on claude.ai; its owner has the link | a file of about 210 MB; GitHub does not take files of that size, so it is not in this repository, but it can be built from it (see below) |
+| Needs | an internet connection and a current browser | Android 8 or newer; no connection after it is installed |
+| Shows where you are standing | no, the page's host does not allow it | yes, with the round button at the right; the position never leaves the phone |
+| Who can open it | only its owner, until the owner shares it | anyone who has the file |
+
+### Installing the Android app
+
+1. On the phone, open the file `minnesota-valley-3d.apk`.
+2. Android says that the app you opened it with (the browser, for example) is not allowed to install apps. Tap **Settings**,
+   switch on **Allow from this source**, go back.
+3. Tap **Install**. The app is called **MN Valley 3D**.
+
+The app has no permission to use the internet. It asks for the location only when the position button is pressed.
+
+From 2027 on, Google asks for one more step before an app from a maker who is not registered with Google can be installed or
+updated this way: a setting under *Developer options* that takes 24 hours to become active
+([Google's explanation](https://support.google.com/android/answer/17588095)).
+
+## What it does
+
+- moves in 3D with two fingers: turn, tilt, zoom; the height of the hills can be changed on the Layers page
+- has three views: the map in the wall map's colors, an aerial photo from summer 2025, and a much sharper one from spring 2025,
+  when the trees were bare; in the spring photo parked cars, footpaths and single trees can be seen in the whole refuge
+- shows 100,000 buildings at their real height, and ground heights measured every 3.4 meters near the refuge
+- light and dark colors, or the same as the phone
+- has a card for each of the 13 refuge units, 30 trails and 96 places: what to see, hours, parking, rules, what is closed, with sources
+- finds units, trails, places, towns, lakes, creeks, parks, animals, activities and rules by name
+- flies along the 68 miles of river from Henderson to Fort Snelling, and walks along each trail with a drawing of its ups and downs
+- raises the river by up to 24 feet above its level of May 2022, with marks for flood stage, June 2024 and April 1965
+- shows the areas for hunting in the 2026 to 2027 season, and the boundary within which the refuge may buy land
+
+## What is in this folder
+
+| Folder | Content |
+|---|---|
+| `web/` | the app: `index.html`, `style.css`, `js/` (its program), `fonts/`, `img/`, `vendor/` (MapLibre GL JS 6.22.0, which draws the map), `data/` (cards, labels, borders) |
+| `web/data/tiles/` | the ground heights, shading, photos and map lines, 263 MB. Too large for this repository; they are inside the Android file and in the web link |
+| `android/` | the Android app around it and its build script |
+| `build/` | the scripts that make everything in `web/data/`, and `layers.tar.xz`, the finished map layers and the checked facts with their sources |
+
+The web link may hold at most 256 MiB in one version. The tiles use nearly all of that, so the closest photos follow the trails and places.
+
+### Getting the map tiles back
+
+An Android file is a zip archive. From this folder:
+
+```sh
+unzip -o minnesota-valley-3d.apk 'assets/www/data/tiles*' -d /tmp/apk
+mkdir -p web/data/tiles && cp /tmp/apk/assets/www/data/tiles/* web/data/tiles/ && cp /tmp/apk/assets/www/data/tiles.json web/data/
+```
+
+Then any small web server shows the app, for example `python3 -m http.server --directory web 8000`.
+
+A pack is a JSON file with one map tile per line: its place `zoom/x/y` and its content as text (base85, as Python's `base64.b85decode` reads it).
+
+### Building it again
+
+`MVNWR3D_WORK` is a work folder with `raw/`, `out/` and `work/`.
+
+1. Unpack `build/layers.tar.xz` into `$MVNWR3D_WORK/out/vec0`. These are the finished layers for roads, water, trails, refuge land, buildings and places.
+2. `build/raster/` downloads and prepares ground heights and the summer photo for all levels, in this order: `fetch_dem.py`, `dem_s3.py`,
+   `fetch_img.py`, `fetch_usgs.py`, `detail_area.py`, `near16.py`, `rem.py`, `build_dem.py`, `build_relief.py`, `build_rem.py`, `aer_gain.py`,
+   `build_aerial.py`, `edge10.py`, `edge_rem.py`.
+3. `build/fine/ground/` makes the finer ground (order: `list_opr`, `plan_opr`, `fetch_opr detail15.txt`, `make_vrt`, `fetch_1m`, `build_dem_fine`,
+   `build_rem_fine`, `build_relief_fine`, `edge_relief`). `build/fine/photos/make_all.sh` and then `more.sh` make the spring photo and the closer
+   summer photo. These scripts expect to lie in `$MVNWR3D_WORK/work/fine/`, beside `work/raster/`.
+4. `build/vector.py <layers> <work> <tiles>` makes the map tiles from the layers (needs tippecanoe 2.72; `TIPPECANOE` is its path).
+5. `build/fine/zones.py` chooses which photo tiles are used, and `build/fine/make.py <folder>` stores everything tightly.
+6. `build/app_data.py <layers> <facts.json> <height grid> web/data` makes the cards, labels, borders and trail profiles.
+7. `build/pack.py <folder> web/data` puts all tiles into JSON packs, because the web host accepts only common file types.
+8. `android/build.sh web minnesota-valley-3d.apk` makes the Android file. A new version needs a higher `VERSION_CODE`
+   and the same signing key, which is not in this repository.
+
+## Sources
+
+All data is public and official. The full list, with the pages behind each card and the day they were read, is in the app:
+Layers, then "About this map". The main ones:
+
+- refuge land, trails, hunting areas, parking: U.S. Fish and Wildlife Service
+- ground heights: U.S. Geological Survey, 3D Elevation Program
+- summer photo: U.S. Department of Agriculture, Farm Service Agency, 2025; spring photo: Metropolitan Council and partners, 2025; both
+  through the Minnesota Geospatial Information Office
+- buildings: drawn from laser measurements of the U.S. Geological Survey, with outlines from Ramsey County, Scott County and the City of Bloomington
+- water, state parks, state trails: Minnesota Department of Natural Resources; U.S. Geological Survey
+- regional parks and trails: Metropolitan Council
+- roads and railroads: U.S. Census Bureau; Minnesota Department of Transportation; the counties
+- river gauge heights: National Weather Service; river flow: U.S. Geological Survey
+
+## Text that will go out of date
+
+Everything was read on December 25, 2026. These parts change soonest:
+
+- the closings and work listed under "Closings and work" (a notice with an end date disappears by itself after that day)
+- the hunting areas and seasons, which are for 2026 to 2027 only
+- opening hours of Fort Snelling, the zoo, the arboretum and other neighbors
+
+## Licenses
+
+MapLibre GL JS: 3-Clause BSD (`web/vendor/MAPLIBRE-LICENSE.txt`). EB Garamond and Source Sans 3: SIL Open Font License
+(`web/fonts/`). The government data is in the public domain or free to use with credit.

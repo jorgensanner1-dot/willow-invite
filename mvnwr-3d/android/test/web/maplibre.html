@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>MapLibre in the shell</title>
+<link rel="stylesheet" href="maplibre/maplibre-gl.css">
+<style>html,body,#map{margin:0;height:100%;background:#F2EAD8}#bar{position:fixed;z-index:2;left:0;right:0;top:0;padding:calc(var(--inset-top,0px) + 6px) 12px 8px;background:#F2EAD8ee;font:14px sans-serif;color:#33402B}
+#foot{position:fixed;z-index:2;left:12px;bottom:calc(var(--inset-bottom,0px) + 8px);font:12px monospace;background:#fffc;padding:4px 6px}</style></head>
+<body><div id="map"></div><div id="bar">MapLibre with 3D terrain, all from the APK. <a href="index.html">Back to the tests</a></div><div id="foot">loading</div>
+<script type="module">
+import * as maplibregl from './maplibre/maplibre-gl.mjs';
+const foot = document.getElementById('foot'), t0 = performance.now(), say = (s, t) => { foot.textContent = t; console.log('TEST ' + s + ' maplibre: ' + t); };
+const at = p => new URL(p, location.href).href.replace(/%7B/g, '{').replace(/%7D/g, '}');
+try {
+  const map = window.map = new maplibregl.Map({ container: 'map', center: [-93.6, 44.745], zoom: 11.3, pitch: 62, bearing: -20, attributionControl: false, fadeDuration: 0,
+    style: { version: 8, sources: { dem: { type: 'raster-dem', tiles: [at('data/dem/{z}/{x}/{y}.webp')], tileSize: 256, encoding: 'terrarium', minzoom: 9, maxzoom: 12, bounds: [-93.75, 44.66, -93.45, 44.84] },
+      river: { type: 'geojson', data: at('data/river.geojson') } },
+      terrain: { source: 'dem', exaggeration: 3 }, sky: {},
+      layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#A9BE8B' } }, { id: 'hills', type: 'hillshade', source: 'dem', paint: { 'hillshade-shadow-color': '#4D6B3C', 'hillshade-exaggeration': .6 } },
+        { id: 'river', type: 'line', source: 'river', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#86A9B2', 'line-width': 9 } }] } });
+  let errors = 0; map.on('error', e => { errors++; say('FAIL', 'error ' + (e.error && e.error.message)); });
+  map.once('idle', () => { const h = map.queryTerrainElevation([-93.6, 44.80]), v = map.queryTerrainElevation([-93.6, 44.75]);
+    say(errors || !map.areTilesLoaded() || !(h > v) ? 'FAIL' : 'OK', `idle after ${Math.round(performance.now() - t0)} ms, bluff ${Math.round(h)} above valley ${Math.round(v)}, ${maplibregl.getVersion()}`); });
+} catch (e) { say('FAIL', String(e)); }
+window.appBack = () => { location.href = 'index.html'; return true; };
+</script></body></html>

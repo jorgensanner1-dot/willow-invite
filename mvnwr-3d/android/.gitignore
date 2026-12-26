@@ -1,0 +1,14 @@
+# the signing key must never get into the repository
+keys/
+*.p12
+*.jks
+*.keystore
+# results; the finished app has about 210 MB, more than GitHub takes
+*.apk
+*.idsig
+build/
+# made by test/make_data.py
+test/web/data/
+test/web/fonts/
+test/web/img/dot.*
+test/web/maplibre/
