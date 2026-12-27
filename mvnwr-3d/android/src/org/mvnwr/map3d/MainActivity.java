@@ -202,7 +202,7 @@ public final class MainActivity extends Activity {
             letter = before.getString(STATE_LETTER);
             routeKind = before.getString(STATE_KIND);
         }
-        site = new AssetSite(getAssets());
+        site = new AssetSite(this);
         location = new LocationGate(this);
         photos = new PhotoIndex(this);
         keeper = new Keeper(getFilesDir(), l -> ui.post(() -> handOver(l)));
@@ -219,8 +219,11 @@ public final class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         visible = true;
-        if (web != null) web.onResume();
-        else root.post(this::startMapIfNeeded); // the first start, or the page's process was killed while the app was in the background
+        boolean other = site.findMap(); // the map of all Minnesota may have been installed in the meantime
+        if (web != null) {
+            web.onResume();
+            if (other) web.reload();
+        } else root.post(this::startMapIfNeeded); // the first start, or the page's process was killed while the app was in the background
     }
 
     @Override

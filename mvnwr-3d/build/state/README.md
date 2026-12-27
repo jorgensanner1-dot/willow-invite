@@ -28,11 +28,11 @@ elsewhere. Python needs geopandas, shapely, scipy, Pillow with AVIF, requests an
 src/make.sh vec land own ground pack      # about 15 minutes; single parts can be named
 ```
 
-The result is the folder `app/`, which `android/build.sh` takes instead of `web/`.
+The result is the folder `mn/`, which `android/build_map.sh` puts into the second Android file. `app/` holds the page and both maps together, for tests in the browser.
 
 ## How the tiles are packed
 
-`data/tiles.json` holds for each kind of line tiles (`vec` the map, `land` the parks, `own` the owners) a list of blocks: size, first and last zoom level, and the
+`data/state.json` holds for the ground (`dem`, `relief`) the same kind of list as `tiles.json` of the refuge map, and for each kind of line tiles (`vec` the map, `land` the parks, `own` the owners) a list of blocks: size, first and last zoom level, and the
 square `Z/X/Y` whose tiles are in the pack. With `"group": 2` the 16 tiles below one tile two levels up are deflated together, which takes a fifth less room.
 Zoom 13 of the map is not stored; the app joins it from the four finer tiles (`join()` in `web/js/tiles-worker.js`).
 

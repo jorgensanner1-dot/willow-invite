@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The map of all Minnesota for the app MN Valley 3D: only files, no program, no permission, no icon on the home screen.
+  The app reads them when both packages carry the same signature (AssetSite.java).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.mvnwr.map3d.minnesota">
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:hasCode="false"
+        android:appCategory="maps"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false" />
+</manifest>

@@ -6,11 +6,17 @@ const waiting = new Map();
 const heatReady = [];
 let worker, nextId = 1, index = null, onBytes = null, preloading = null;
 
-/** Start the worker and tell it which tile is in which pack. `onTrouble` hears true when the connection fails and false when it is back, and true twice when a file does not exist any more. */
-export async function startTiles(onTrouble) {
+/** Start the worker and tell it which tile is in which pack. With `state` it also looks for the map of all Minnesota, which the Android app finds in a second package. `onTrouble` hears true when the connection fails and false when it is back, and true twice when a file does not exist any more. */
+export async function startTiles(onTrouble, state = false) {
   const r = await fetch(BASE + 'tiles.json');
   if (!r.ok) throw new Error('The list of map tiles did not load (' + r.status + ')');
   index = await r.json();
+  const more = state && await fetch(BASE + 'state.json').catch(() => null);
+  if (more && more.ok) {
+    for (const [theme, rows] of Object.entries(await more.json())) {                 // ground and shading from far away come from there, the finer ones of the refuge stay
+      index[theme] = rows.blocks ? rows : [...rows, ...index[theme].filter(([, zoomList]) => Object.keys(zoomList).every(z => z > 9))];
+    }
+  }
   worker = new Worker(new URL('tiles-worker.js', import.meta.url));
   worker.onmessage = ({ data: m }) => {
     if (m.type === 'tile') {

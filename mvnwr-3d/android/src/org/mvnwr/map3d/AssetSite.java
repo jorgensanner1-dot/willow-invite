@@ -1,5 +1,7 @@
 package org.mvnwr.map3d;
 
+import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.net.Uri;
 import android.util.Log;
@@ -17,6 +19,9 @@ import java.util.Map;
 /**
  * Answers https://appassets.androidplatform.net/assets/... from the files inside the APK, and refuses everything else.
  * Google reserves that host name for this purpose; nothing is ever fetched from it.
+ *
+ * The map of all Minnesota comes in a second package without any program (see map/ and build_map.sh), because one file with
+ * everything would be too large to hand over. When it is installed, files of data/ that this app does not have are read there.
  *
  * WebView calls answer() on its own background threads, several at a time.
  */
@@ -49,10 +54,48 @@ final class AssetSite {
         for (int i = 0; i < t.length; i += 2) TYPES.put(t[i], t[i + 1]);
     }
 
-    private final AssetManager assets;
+    /** The second package. */
+    private static final String MAP = "org.mvnwr.map3d.minnesota";
 
-    AssetSite(AssetManager assets) {
-        this.assets = assets;
+    private final Context context;
+    private final AssetManager assets;
+    private volatile AssetManager map; // the files of the second package, or null
+    private long mapDate; // when that was installed, 0 without it
+
+    AssetSite(Context context) {
+        this.context = context.getApplicationContext();
+        assets = context.getAssets();
+        findMap();
+    }
+
+    /** Looks for the second package. True when it has come, gone or changed since the last look. */
+    boolean findMap() {
+        long date = 0;
+        AssetManager files = null;
+        try {
+            PackageManager all = context.getPackageManager();
+            // only from the same maker: somebody else's package of this name is left alone
+            if (all.checkSignatures(context.getPackageName(), MAP) == PackageManager.SIGNATURE_MATCH) {
+                date = all.getPackageInfo(MAP, 0).lastUpdateTime;
+                files = date == mapDate ? map : context.createPackageContext(MAP, 0).getAssets();
+            }
+        } catch (PackageManager.NameNotFoundException e) {
+            date = 0; // it is not installed
+        }
+        boolean changed = date != mapDate;
+        mapDate = date;
+        map = date == 0 ? null : files;
+        return changed;
+    }
+
+    private InputStream open(String path) throws IOException {
+        try {
+            return assets.open(APK_ROOT + path, AssetManager.ACCESS_STREAMING);
+        } catch (IOException e) {
+            AssetManager second = map;
+            if (second == null || !path.startsWith("data/")) throw e;
+            return second.open(APK_ROOT + path, AssetManager.ACCESS_STREAMING);
+        }
     }
 
     /** True for https://appassets.androidplatform.net only: not http, not another port, no user name in front. */
@@ -64,7 +107,7 @@ final class AssetSite {
     boolean has(Uri u) {
         String path = isOurs(u) ? filePath(u) : null;
         if (path == null) return false;
-        try (InputStream in = assets.open(APK_ROOT + path)) {
+        try (InputStream in = open(path)) {
             return true;
         } catch (IOException e) {
             return false;
@@ -82,7 +125,7 @@ final class AssetSite {
             if (path == null) return status(404, "Not Found");
             InputStream in;
             try {
-                in = assets.open(APK_ROOT + path, AssetManager.ACCESS_STREAMING);
+                in = open(path);
             } catch (IOException e) {
                 return status(404, "Not Found");
             }

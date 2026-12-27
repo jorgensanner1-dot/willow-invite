@@ -24,6 +24,7 @@ import java.util.zip.ZipOutputStream;
  * java Pack.java base.apk classes.dex webFolder out.apk
  *
  * Copies base.apk (from aapt2), adds the program code and puts every file of the web folder below assets/www/.
+ * With "-" in place of classes.dex the package gets no program, only files (the map of all Minnesota).
  * Files that are already compressed, and files that would hardly get smaller, are stored as they are: the phone can then
  * read them directly, also from the middle. Everything else is compressed. Same input, same output (fixed dates, sorted).
  */
@@ -47,7 +48,8 @@ public class Pack {
                 else files.put(name, p);
             });
         }
-        if (!files.containsKey("index.html")) throw new IOException("no index.html in " + web);
+        boolean program = !a[1].equals("-");
+        if (program && !files.containsKey("index.html")) throw new IOException("no index.html in " + web);
 
         long raw = 0, packed = 0;
         int stored = 0;
@@ -58,7 +60,7 @@ public class Pack {
                     add(out, e.getName(), in.readAllBytes(), e.getMethod() == ZipEntry.STORED ? 0 : 9);
                 }
             }
-            add(out, "classes.dex", Files.readAllBytes(Paths.get(a[1])), 9);
+            if (program) add(out, "classes.dex", Files.readAllBytes(Paths.get(a[1])), 9);
             for (var f : files.entrySet()) {
                 String name = f.getKey();
                 byte[] data = Files.readAllBytes(f.getValue());

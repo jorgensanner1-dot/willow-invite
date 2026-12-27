@@ -81,7 +81,7 @@ async function start(kept) {
     broken = on;
     if ($('cover')) sayProgress();
     else if (on) note('The connection is interrupted. The map goes on loading by itself when it is back', 8000);
-  });
+  }, IN_ANDROID_APP);
   if (!finest(settings.ground)) settings.ground = 'map';
   whole = finest('land') > 0;
   if (whole) {
@@ -148,6 +148,10 @@ async function start(kept) {
   startMine(map, app, nameOf);
   startLands(map, app);
   if (whole) setTimeout(() => lands().then(where, () => {}), 2500);
+  else if (IN_ANDROID_APP && !settings.told) {
+    setTimeout(() => note('The map of all Minnesota comes in a second file. Install that too, and it appears here', 14000, ['OK', () => {}]), 5000);
+    settings.told = true;
+  }
   $('cover').classList.add('gone');
   setTimeout(() => $('cover').remove(), 900);
   if (view) return;

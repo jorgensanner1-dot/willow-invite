@@ -41,8 +41,10 @@ export function makeViews(app) {
 
   const stateRow = () => row({ path: 'M5 5h5.5V3.5L12 5l3 .5 4.5.5L15 10v4l3 3.5V20H6v-6.5L5 11z', name: 'All of Minnesota', detail: 'from above', go: () => app.lookAtState() });
 
+  const missing = () => el('li', { class: 'meta' }, 'The map of all Minnesota, with its parks, playgrounds and owners of land, comes in a second file. Install that too, and it appears here');
+
   const GROUPS = [
-    ['Refuge units', () => [valleyRow(), app.whole ? stateRow() : null, el('li', { class: 'meta' }, 'The refuge has 13 separate areas, which are called units'), ...data.units.map(u => unitRow(u))].filter(Boolean)],
+    ['Refuge units', () => [valleyRow(), app.whole ? stateRow() : IN_APP ? missing() : null, el('li', { class: 'meta' }, 'The refuge has 13 separate areas, which are called units'), ...data.units.map(u => unitRow(u))].filter(Boolean)],
     ['Trails', () => [...data.trails].sort((a, b) => a.name.localeCompare(b.name)).map(t => trailRow(t))],
     ['Visitor centers and parking', () => data.places.filter(p => p.kind === 'visitor_center' || p.kind === 'trailhead').map(p => spotRow(p))],
     ['Boat launches', () => data.places.filter(p => p.kind === 'boat_launch').map(p => spotRow(p))],

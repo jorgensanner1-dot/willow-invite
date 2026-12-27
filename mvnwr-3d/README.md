@@ -11,7 +11,7 @@ This is an unofficial map. It was not made or approved by the U.S. Fish and Wild
 
 | | Web link | Android app |
 |---|---|---|
-| Where | a private page on claude.ai; its owner has the link | a file of about 480 MB; GitHub does not take files of that size, so it is not in this repository, but it can be built from it (see below) |
+| Where | a private page on claude.ai; its owner has the link | two files: the app (about 210 MB) and the map of all Minnesota (about 300 MB); GitHub does not take files of that size, so they are not in this repository, but they can be built from it (see below) |
 | Covers | the refuge from Fort Snelling to Henderson | the same, and all of Minnesota |
 | Needs | an internet connection and a current browser | Android 8 or newer; no connection after it is installed |
 | Shows where you are standing | no, the page's host does not allow it | yes, with the round button at the right; the position never leaves the phone |
@@ -24,7 +24,8 @@ This is an unofficial map. It was not made or approved by the U.S. Fish and Wild
 
 ### Installing the Android app
 
-1. On the phone, open the file `minnesota-valley-3d.apk`.
+1. On the phone, open the file `minnesota-valley-3d.apk`, and after it `minnesota-map.apk` in the same way. The first one is the app. The second one holds
+   only the map of all Minnesota and gets no icon of its own; without it the app shows the refuge and says that the second file is missing.
 2. Android says that the app you opened it with (the browser, for example) is not allowed to install apps. Tap **Settings**,
    switch on **Allow from this source**, go back.
 3. Tap **Install**. The app is called **MN Valley 3D**.
@@ -108,10 +109,11 @@ A pack is a JSON file with one map tile per line: its place `zoom/x/y` and its c
    `build/fine/pits.py <folder>/rem` keeps the high water out of two dry gravel pits.
 6. `build/app_data.py <layers> <facts.json> <height grid> web/data` makes the cards, labels, borders and trail profiles.
 7. `build/pack.py <folder> web/data` puts all tiles into JSON packs, because the web host accepts only common file types.
-8. `build/state/` adds all of Minnesota, see [its own description](build/state/README.md). The result is a folder `app/`, which takes the place of `web` in the next step.
-9. `android/build.sh web minnesota-valley-3d.apk` makes the Android file. A new version needs a higher `VERSION_CODE` (1 to 4 are used)
+8. `android/build.sh web minnesota-valley-3d.apk` makes the Android app. A new version needs a higher `VERSION_CODE` (1 to 4 are used)
    and the same signing key, or phones refuse it as an update. The key is not in this repository; the owner of the app has it as
    two files, `release.p12` and `password`, which belong into `android/keys/`.
+9. `build/state/` makes the map of all Minnesota, see [its own description](build/state/README.md), and `android/build_map.sh <folder mn> minnesota-map.apk` puts it
+   into the second Android file (`VERSION_CODE` 1 is used). It needs the same signing key, because the app reads only a map from the same maker.
 
 ## Sources
 
@@ -135,7 +137,7 @@ Protected Areas Database of the U.S. Geological Survey; ground heights from the 
 Tiles on Amazon Web Services; owners of land from the seven counties through the Metropolitan Council (MetroGIS). The lists with addresses, dates and terms
 are in `build/state/sources/`.
 
-The owners of land are only inside the Android file, not in this repository and not in the web link: the records are public, but they hold the names of
+The owners of land are only inside the second Android file, not in this repository and not in the web link: the records are public, but they hold the names of
 private people, so the file should not be passed on. The app shows a name only for a piece of land that is tapped or seen from close by, and has no search for names of people.
 
 ## Text that will go out of date
