@@ -1,0 +1,206 @@
+[
+ {
+  "key": "nps",
+  "title": "NPS Land Resources Division Tract and Boundary Service (layers nps_boundary and nps_tracts)",
+  "publisher": "National Park Service, Land Resources Division",
+  "page": "https://www.arcgis.com/home/item.html?id=a2848257cf5541338bab9b656440bd0c",
+  "download": "https://services1.arcgis.com/fBc8EJBxQRMcHlei/arcgis/rest/services/NPS_Land_Resources_Division_Boundary_and_Tract_Data_Service/FeatureServer",
+  "date": "2026-10-16 (data), 2026-10-21 (item)",
+  "terms": "These data and related graphics are not legal documents and are not intended to be used as such. ... The National Park Service gives no warranty, expressed or implied, as to the accuracy, reliability, or completeness of these data.",
+  "used_for": "outlines of the five park units and the land that the National Park Service owns"
+ },
+ {
+  "key": "usfs",
+  "title": "Administrative Forest Boundaries (Regional Extent), Surface Ownership Parcels (BasicOwnership), National Wilderness Areas",
+  "publisher": "USDA Forest Service, Enterprise Data Warehouse",
+  "page": "https://data.fs.usda.gov/geodata/edw/datasets.php",
+  "download": [
+   "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_ForestSystemBoundaries_01/MapServer/1",
+   "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_BasicOwnership_02/MapServer/0",
+   "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_Wilderness_02/MapServer/0"
+  ],
+  "date": "2026-12-19 (last refresh)",
+  "terms": "The USDA Forest Service makes no warranty, expressed or implied ... These geospatial data and related maps or graphics are not legal documents and are not intended to be used as such.",
+  "used_for": "outlines of the two national forests, the land that the Forest Service owns, the Boundary Waters Canoe Area Wilderness"
+ },
+ {
+  "key": "fws",
+  "title": "U.S. Fish and Wildlife Service National Realty Tracts",
+  "publisher": "U.S. Fish and Wildlife Service, National Wildlife Refuge System, Division of Realty",
+  "page": "https://www.arcgis.com/home/item.html?id=11193e0984ba4105b2f1a16b14772b4b",
+  "download": "https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/FWS_National_Realty_Tracts_View_Test/FeatureServer/0",
+  "date": "2026-12-16 (data), 2026-12-23 (item)",
+  "terms": "The USFWS is not liable for the user's improper or incorrect use of the data and information described and/or contained herein. These data and any derived products are not legal documents and are not intended to be used as such.",
+  "used_for": "refuges and Waterfowl Production Areas; easements on private land were left out"
+ },
+ {
+  "key": "fws_wild",
+  "title": "FWS National Wilderness Boundaries",
+  "publisher": "U.S. Fish and Wildlife Service",
+  "page": "https://www.arcgis.com/home/item.html?id=31c41fcca6d34d3fa9924de38651a317",
+  "download": "https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/FWSWilderness/FeatureServer/0",
+  "date": "2025-04-14 (data), 2026-04-21 (item)",
+  "terms": "The USFWS is not liable for the user's improper or incorrect use of the data and information described and/or contained herein. These data and any derived products are not legal documents and are not intended to be used as such.",
+  "used_for": "Agassiz Wilderness and Tamarac Wilderness"
+ },
+ {
+  "key": "have",
+  "title": "Units of the Minnesota Valley National Wildlife Refuge, already in the app",
+  "publisher": "U.S. Fish and Wildlife Service (prepared earlier for this app)",
+  "page": "https://www.fws.gov/locations/minnesota-valley-national-wildlife-refuge",
+  "download": "out/vec0/units.gpkg, layer units",
+  "date": "2026-12-26",
+  "terms": "See the notes of the app.",
+  "used_for": "Minnesota Valley National Wildlife Refuge"
+ },
+ {
+  "key": "ncta",
+  "title": "North Country Trail (Public)",
+  "publisher": "North Country Trail Association on behalf of the National Park Service",
+  "page": "https://www.arcgis.com/home/item.html?id=438b8aeacb42463f9e3f1ff308ee507b",
+  "download": "https://services2.arcgis.com/UfGVyqUm4GHa2zrj/arcgis/rest/services/nct_public/FeatureServer/2",
+  "date": "2026-12-23",
+  "terms": "Although a large portion of this data is highly accurate, the information depicted in this data set is for general reference purposes only and does not represent legal survey information. The National Park Service North Country Trail Office, North Country Trail Association, other partners ... shall not be held responsible for use or misuse of this data.",
+  "used_for": "layer trails, all sections except the Superior Hiking Trail"
+ },
+ {
+  "key": "ncta_sht",
+  "title": "Superior Hiking Trail (Public), item agol_sht_public",
+  "publisher": "North Country Trail Association",
+  "page": "https://www.arcgis.com/home/item.html?id=76f4d490fccf458c9832cec01fef4fde",
+  "download": "https://services2.arcgis.com/UfGVyqUm4GHa2zrj/arcgis/rest/services/agol_sht_public/FeatureServer/1",
+  "date": "2024-01-17",
+  "terms": "No terms are stated on the item.",
+  "used_for": "layer trails, section Superior Hiking Trail"
+ },
+ {
+  "key": "fws_hunt",
+  "title": "FWS National Hunt Units 2026-2027",
+  "publisher": "U.S. Fish and Wildlife Service",
+  "page": "https://www.arcgis.com/home/item.html?id=efe1c85829524b8895412b7faf17e90e",
+  "download": "https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/FWS_NWRS_HQ_PublicHuntUnits_view/FeatureServer/0",
+  "date": "2026-12-02 (data), 2026-09-11 (item)",
+  "terms": "It is intended for informational purposes only and does not constitute a legal survey. ... Always obey property line postings and use common sense when verifying boundaries.",
+  "used_for": "facts: which part of a place is closed to hunting"
+ },
+ {
+  "key": "fws_parking",
+  "title": "FWS Parking Lots - Public View",
+  "publisher": "U.S. Fish and Wildlife Service",
+  "page": "https://www.arcgis.com/home/item.html?id=821bb1f8eefe49aa80a4ef6b62b257a6",
+  "download": "https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/FWS_HQ_Parking_Public/FeatureServer",
+  "date": "2026-12-18 (data), 2026-09-16 (item)",
+  "terms": "The Service gives no warranty, expressed or implied, as to the accuracy, reliability, or completeness of the data. It is the responsibility of the data user to use the data in a manner consistent with the limitations of geospatial data in general and these data in particular.",
+  "used_for": "facts: parking places"
+ },
+ {
+  "key": "fws_trails",
+  "title": "FWS Trails - Public View",
+  "publisher": "U.S. Fish and Wildlife Service",
+  "page": "https://www.arcgis.com/home/item.html?id=a0120cfde3dd4082bbee9deb280f2cfa",
+  "download": "https://services.arcgis.com/QVENGdaPbd4LUkLV/arcgis/rest/services/FWS_HQ_Trails_Cycle_3_Public_View/FeatureServer/1",
+  "date": "2026-12-22 (data), 2026-10-05 (item)",
+  "terms": "The Service gives no warranty, expressed or implied, as to the accuracy, reliability, or completeness of the data. It is the responsibility of the data user to use the data in a manner consistent with the limitations of geospatial data in general and these data in particular.",
+  "used_for": "facts: names and lengths of trails in refuges and production areas"
+ },
+ {
+  "key": "fws_pages",
+  "title": "Pages of the 13 refuges and 8 wetland management districts in Minnesota",
+  "publisher": "U.S. Fish and Wildlife Service",
+  "page": "https://www.fws.gov/locations",
+  "download": "addresses in facts.json, field sources",
+  "date": "read on 2026-12-27",
+  "terms": "Work of the United States government; the page states no separate licence.",
+  "used_for": "facts"
+ },
+ {
+  "key": "fws_brochure",
+  "title": "Minnesota Wetland Management Districts Hunting and Fishing Regulations, August 2026",
+  "publisher": "U.S. Fish and Wildlife Service",
+  "page": "https://www.fws.gov/locations/morris-wetland-management-district/hunting",
+  "download": "https://www.fws.gov/sites/default/files/documents/2026-08/mn_hunt2026-online_0.pdf",
+  "date": "August 2026",
+  "terms": "Work of the United States government; the page states no separate licence.",
+  "used_for": "facts: rules and the list of areas closed to hunting"
+ },
+ {
+  "key": "fws_sheets",
+  "title": "Map sheets of 32 Waterfowl Production Areas in the Minnesota Valley Wetland Management District",
+  "publisher": "U.S. Fish and Wildlife Service",
+  "page": "https://www.fws.gov/locations/minnesota-valley-wetland-management-district/related-documents",
+  "download": "addresses in facts.json, field map_pdf",
+  "date": "2018 to 2022",
+  "terms": "Work of the United States government; the page states no separate licence.",
+  "used_for": "names, check of acres, link in facts"
+ },
+ {
+  "key": "fws_lands",
+  "title": "2025 Annual Report of Lands, data tables (30 September 2025)",
+  "publisher": "U.S. Fish and Wildlife Service",
+  "page": "https://www.fws.gov/sites/default/files/documents/2026-01/2025_annual_report_of_lands_data_tables-v2.pdf",
+  "download": "https://www.fws.gov/sites/default/files/documents/2026-01/2025_annual_report_of_lands_data_tables-v2.pdf",
+  "date": "2025-09-30",
+  "terms": "Work of the United States government; the page states no separate licence.",
+  "used_for": "check of completeness, official acres"
+ },
+ {
+  "key": "nps_acres",
+  "title": "NPS Acreage Report, 30 September 2026",
+  "publisher": "National Park Service, Land Resources Division",
+  "page": "https://www.nps.gov/subjects/lwcf/acreagereports.htm",
+  "download": "https://www.nps.gov/subjects/lwcf/upload/NPS-Acreage-09-30-2026.xlsx",
+  "date": "2026-09-30",
+  "terms": "Work of the United States government; the page states no separate licence.",
+  "used_for": "check of completeness, official acres"
+ },
+ {
+  "key": "nps_pages",
+  "title": "Pages of Voyageurs, Grand Portage, Pipestone, Mississippi, Saint Croix and North Country Trail",
+  "publisher": "National Park Service",
+  "page": "https://www.nps.gov/state/mn/index.htm",
+  "download": "addresses in facts.json, field sources",
+  "date": "read on 2026-12-27",
+  "terms": "Work of the United States government; the page states no separate licence.",
+  "used_for": "facts"
+ },
+ {
+  "key": "usfs_rec",
+  "title": "Recreation Opportunities, and web pages of the two forests",
+  "publisher": "USDA Forest Service",
+  "page": "https://data.fs.usda.gov/geodata/edw/datasets.php",
+  "download": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_RecreationOpportunities_01/MapServer/0",
+  "date": "read on 2026-12-27",
+  "terms": "The USDA Forest Service makes no warranty, expressed or implied ... These geospatial data and related maps or graphics are not legal documents and are not intended to be used as such.",
+  "used_for": "facts. The web pages at www.fs.usda.gov refuse automated visitors, so phone, address and numbers were taken from a search engine's extracts of those pages."
+ },
+ {
+  "key": "wild_net",
+  "title": "Pages of Agassiz, Tamarac and Boundary Waters wilderness areas",
+  "publisher": "Wilderness Connect, University of Montana, for the four federal agencies",
+  "page": "https://wilderness.net/",
+  "download": "https://wilderness.net/visit-wilderness/?ID=2, ID=593, ID=70",
+  "date": "read on 2026-12-27",
+  "terms": "This data is available for public use of any kind. Crediting Wilderness Connect is requested. (stated for the wilderness layer)",
+  "used_for": "facts"
+ },
+ {
+  "key": "ncta_report",
+  "title": "2025 Annual Report, and page Minnesota",
+  "publisher": "North Country Trail Association",
+  "page": "https://northcountrytrail.org/the-trail/minnesota/",
+  "download": "https://northcountrytrail.org/files/transparency/2025-NCTA-Annual-Report-Digital.pdf",
+  "date": "2025",
+  "terms": "No terms are stated in the report.",
+  "used_for": "facts, check of the length of the trail"
+ },
+ {
+  "key": "census",
+  "title": "TIGER/Line Shapefiles 2025: county subdivisions, places, area water, roads",
+  "publisher": "U.S. Census Bureau",
+  "page": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
+  "download": "https://www2.census.gov/geo/tiger/TIGER2025/",
+  "date": "2025",
+  "terms": "The TIGER/Line Shapefile products are not copyrighted ... These products are free to use in a product or publication, however acknowledgement must be given to the U.S. Census Bureau as the source.",
+  "used_for": "county, nearest city, cut at the state line, checks"
+ }
+]

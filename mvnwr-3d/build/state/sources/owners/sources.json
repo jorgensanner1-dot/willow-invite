@@ -1,0 +1,163 @@
+[
+ {
+  "key": "anoka-2026-12",
+  "title": "OpenData_Parcels_TaxData (parcels joined with the tax data extract)",
+  "publisher": "Anoka County, Geographic Information Systems",
+  "page_url": "https://acgis-anokacounty.hub.arcgis.com/maps/4a37959d4113430597fd0bd2c4481be2/about",
+  "download_url": "https://gisservices.co.anoka.mn.us/anoka_gis/rest/services/OpenData_Parcels_TaxData/FeatureServer/2",
+  "date": "published 2026-12-23; newest recorded sale 2026-12-15; read 2026-12-27",
+  "terms": "The county states no terms for this layer. For the same county data in the regional file: \"None. This dataset is public domain under the Minnesota Government Data Practices Act (Minnesota Statutes Chapter 13).\"",
+  "name_field": "owner: \"Field is populated with the primary tax assessed owner name.\"",
+  "records": 140587,
+  "used_for": "layer anoka",
+  "agency_count_url": "https://gisservices.co.anoka.mn.us/anoka_gis/rest/services/OpenData_Parcels_TaxData/FeatureServer/2/query?where=1%3D1&returnCountOnly=true&f=json"
+ },
+ {
+  "key": "carver-2026-12",
+  "title": "Open_Data_Parcels",
+  "publisher": "Carver County",
+  "page_url": "https://data-carver.opendata.arcgis.com/maps/e2458486f6324a22a61aa4f3f241dacc/about",
+  "download_url": "https://services.arcgis.com/wMZT8kNwa6tOxhKg/arcgis/rest/services/Open_Data_Parcels/FeatureServer/0",
+  "date": "export date 2026-12-26; read 2026-12-27",
+  "terms": "\"The information provided on this site is for reference purposes only. The information is not suitable for legal, engineering, surveying, etc. purposes. Carver County does not guarantee the accuracy of the information contained herein. The Information is furnished on an 'as is' basis with and Carver County is making no representation or providing any warranties, either express or implied, for the merchantability or fitness of the information provided on this site for any purpose. The preceding disclaimer is provided pursuant to Minnesota Statutes §466.03, Sub. 21, and the user of the information provided herein acknowledges that Carver County shall not be liable for any damages, and by using this data in any way expressly waives all claims, and agrees to defend, indemnify, and hold harmless Carver County, its officials, officers, agents, employees, etc. from any and all claims brought by anyone who uses the information provided for herein, its employees or agents, or third parties which arise out of user's access.\"",
+  "name_field": "taxpayer only: owner name \"No data\", taxpayer name \"Primary taxpayer\"",
+  "records": 48759,
+  "used_for": "layer carver",
+  "agency_count_url": "https://services.arcgis.com/wMZT8kNwa6tOxhKg/arcgis/rest/services/Open_Data_Parcels/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json"
+ },
+ {
+  "key": "dakota-2026-12",
+  "title": "Tax Parcels, Dakota County, Minnesota",
+  "publisher": "Dakota County GIS",
+  "page_url": "https://gis.data.mn.gov/maps/9785dd74842d4d7781be0fe7c0cbfe62/about",
+  "download_url": "https://gis2.co.dakota.mn.us/arcgis/rest/services/DCGIS_OL_PropertyInformation/MapServer/71",
+  "date": "update date in the records 2026-12-23; read 2026-12-27",
+  "terms": "\"[...] made available pursuant to the Minnesota Government Data Practices Act (Minnesota Statutes Chapter 13). THE GIS DATA ARE PROVIDED TO YOU AS IS AND WITHOUT ANY WARRANTY [...] If you transmit or provide the GIS Data (or any portion of it) to another user, you must provide a copy of this disclaimer and the accompanying metadata for this dataset to the user. This data is made available under the Open Database License: https://opendatacommons.org/licenses/odbl/1.0/ Any rights in individual contents of the database are licensed under the Database Contents License: https://opendatacommons.org/licenses/dbcl/1.0/\"",
+  "name_field": "owner: \"Owner name or Contract Purchaser name. Only the first joint owner name is listed if more than one.\" Only the columns that the county itself calls PUBLIC were read (FULLNAME_PUBLIC, JOINT_OWNER_PUBLIC).",
+  "records": 167343,
+  "used_for": "layer dakota",
+  "agency_count_url": "https://gis2.co.dakota.mn.us/arcgis/rest/services/DCGIS_OL_PropertyInformation/MapServer/71/query?where=1%3D1&returnCountOnly=true&f=json"
+ },
+ {
+  "key": "hennepin-2026-12",
+  "title": "County Parcels",
+  "publisher": "Hennepin County GIS",
+  "page_url": "https://gis-hennepin.hub.arcgis.com/maps/7975aabf6e1e42998a40a4b085ffefdf/about",
+  "download_url": "https://gis.hennepin.us/arcgis/rest/services/HennepinData/LAND_PROPERTY/MapServer/1",
+  "date": "monthly extract; newest recorded sale November 2026, page updated 2026-12-09; read 2026-12-27",
+  "terms": "\"This data (i) is furnished \"AS IS\" with no representation as to completeness or accuracy; (ii) is furnished with no warranty of any kind; and (iii) is not suitable for legal, engineering or surveying purposes. Hennepin County shall not be liable for any damage, injury or loss resulting from this data.\" Credit: \"Hennepin County GIS, Hennepin County Survey Division, Hennepin County Property Tax.\"",
+  "name_field": "owner",
+  "records": 448388,
+  "used_for": "layer hennepin",
+  "agency_count_url": "https://gis.hennepin.us/arcgis/rest/services/HennepinData/LAND_PROPERTY/MapServer/1/query?where=1%3D1&returnCountOnly=true&f=json"
+ },
+ {
+  "key": "ramsey-2026-12",
+  "title": "CAD_AttributedParcelPoly (attributed parcel polygons)",
+  "publisher": "Ramsey County",
+  "page_url": "https://gis.data.mn.gov/maps/5d71998b92654a379900b02928cb6309/about",
+  "download_url": "https://gis.ramseycountymn.gov/server/rest/services/Cadastral/CAD_AttributedParcelPoly_ViewOnly/FeatureServer/0",
+  "date": "property data joined 2026-12-24; read 2026-12-27",
+  "terms": "\"None. Please check sources, scale, accuracy, currentness and other available information. Please confirm that you are using the most recent copy of both data and metadata. Acknowledgment of the publisher would be appreciated.\"",
+  "name_field": "owner, up to two names",
+  "records": 167895,
+  "used_for": "layer ramsey",
+  "agency_count_url": "https://gis.ramseycountymn.gov/server/rest/services/Cadastral/CAD_AttributedParcelPoly_ViewOnly/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json"
+ },
+ {
+  "key": "scott-2026-12",
+  "title": "Parcels",
+  "publisher": "Scott County GIS",
+  "page_url": "https://open-data-scottcounty.hub.arcgis.com/maps/07feb1aed9364b1a9900fe0ec6f93929/about",
+  "download_url": "https://services.arcgis.com/DqIh9WAsIZcPlBEF/arcgis/rest/services/Parcels/FeatureServer/0",
+  "date": "updated 2026-12-23; read 2026-12-27",
+  "terms": "\"Disclaimer: This information is to be used for reference purposes only. Scott County does not guarantee accuracy of the material contained herein and is not responsible for misuse or misinterpretation. The preceding disclaimer is provided pursuant to Minnesota Statutes 466.03, Subd. 21, and the user of this service acknowledges that Scott County shall not be liable for any damages, and expressly waives all claims, and agrees to defend, indemnify, and hold harmless Scott County from any and all claims brought by User, its employees or agents, or third parties which arise out of the user's access or use of data provided.\"",
+  "name_field": "taxpayer only: \"Owner data is not accessible at this time\"",
+  "records": 62301,
+  "used_for": "layer scott",
+  "agency_count_url": "https://services.arcgis.com/DqIh9WAsIZcPlBEF/arcgis/rest/services/Parcels/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json"
+ },
+ {
+  "key": "metrogis-2026-10",
+  "title": "Metropolitan 7-County Parcel Polygons (Metro Regional Parcel Polygons Dataset, updated quarterly)",
+  "publisher": "MetroGIS, Metropolitan Council, with the seven counties",
+  "page_url": "https://gis.data.mn.gov/maps/136b28bd0d874076b702ca55b9aafffc/about",
+  "download_url": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer",
+  "date": "Time period of content 2026-10-01, published 2026-10-20; Washington County exported 2026-10-01; read 2026-12-27",
+  "terms": "\"None. This dataset is public domain under the Minnesota Government Data Practices Act (Minnesota Statutes Chapter 13).\" Also: \"If you transmit or provide the GIS Data (or any portion of it) to another user, it is recommended that the GIS Data include a copy of this disclaimer and this metadata.\"",
+  "name_field": "for Washington County the taxpayer: \"Uses PRIMARY taxpayer\"",
+  "records": 119454,
+  "used_for": "layer washington; 1,398 common areas without a parcel number in Dakota County; tax-exempt classes in Hennepin County; checks",
+  "agency_count_url": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer/6/query?where=1%3D1&returnCountOnly=true&f=json"
+ },
+ {
+  "key": "metrogis-attributes",
+  "title": "Metro Regional Parcel Dataset Attributes, July 2026 edition",
+  "publisher": "MetroGIS, Metropolitan Council",
+  "page_url": "https://gis.data.mn.gov/maps/136b28bd0d874076b702ca55b9aafffc/about",
+  "download_url": "https://gisdata.metc.state.mn.us/gisdata/Parcels/regional_parcels.zip",
+  "date": "2026-07",
+  "terms": "as above",
+  "used_for": "meaning of the name fields in each county. Note: this ZIP file has a server date of 2026-12-08 but holds the July 2026 edition; its names were not used."
+ },
+ {
+  "key": "metrogis-washington-classes",
+  "title": "Metropolitan 7-County Parcel Polygons - 2025",
+  "publisher": "MetroGIS, Metropolitan Council",
+  "page_url": "https://gis.data.mn.gov/maps/27d9f56cfec6454688110d08ae6826a0/about",
+  "download_url": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels_2025/FeatureServer/6",
+  "date": "2025",
+  "terms": "as above",
+  "used_for": "only the short texts of the class numbers of Washington County"
+ },
+ {
+  "key": "public-parcels-2026-10",
+  "title": "Public Parcels - Metro CTUs",
+  "publisher": "Metropolitan Council, Metro Transit Transit-Oriented Development Office",
+  "page_url": "https://gis.data.mn.gov/maps/0469e8fa6d7147c7819110a6ea259fe6/about",
+  "download_url": "https://arcgis.metc.state.mn.us/data1/rest/services/planning/Public_Parcels_MetroCTUs/FeatureServer/0",
+  "date": "2026-10-16",
+  "terms": "\"For planning purposes ONLY; inclusion does NOT mean a given parcel is for sale or developable. This data is NOT a substitute for a feasibility analysis.\"",
+  "used_for": "check of the owner kind \"public\" (parcel numbers and owner level only)"
+ },
+ {
+  "key": "census-2024-2025",
+  "title": "Cartographic boundary file, counties, 1:500,000 (2024) and TIGER/Line area water (2025)",
+  "publisher": "United States Census Bureau",
+  "page_url": "https://www.census.gov/geographies/mapping-files.html",
+  "download_url": "https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_county_500k.zip and https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/",
+  "date": "2024 and 2025",
+  "terms": "public domain (work of the United States government)",
+  "used_for": "check of completeness only"
+ },
+ {
+  "key": "mngeo-slides-2026-02",
+  "title": "Information Session: 2026 Data Practices Act Changes for Judicial Officials, GIS Impacts",
+  "publisher": "Minnesota IT Services, Minnesota Geospatial Information Office",
+  "page_url": "https://mn.gov/mngeo/assets/Data-Practices-Act-Judicial-GIS-Info-Session_Slides_2026-02-09_tcm1235-760494.pdf",
+  "download_url": "https://mn.gov/mngeo/assets/Data-Practices-Act-Judicial-GIS-Info-Session_Slides_2026-02-09_tcm1235-760494.pdf",
+  "date": "2026-02-09",
+  "terms": "State of Minnesota publication; \"None of the content presented today should be construed as legal advice.\"",
+  "used_for": "how agencies withhold names in parcel files"
+ },
+ {
+  "key": "minnesota-statutes",
+  "title": "Minnesota Statutes, sections 13.01, 13.03, 13.045, 13.51, 13.991, 480.40, 480.45, 480.50; Laws 2025 chapter 35; Laws 2026 chapters 67, 97 and 101",
+  "publisher": "Minnesota Office of the Revisor of Statutes",
+  "page_url": "https://www.revisor.mn.gov/statutes/",
+  "download_url": "https://www.revisor.mn.gov/statutes/cite/480.50",
+  "date": "read 2026-12-27, with all changes of the 2026 session",
+  "terms": "public law text",
+  "used_for": "rules quoted in README.md"
+ },
+ {
+  "key": "federal-law-117-263",
+  "title": "Daniel Anderl Judicial Security and Privacy Act of 2022, Public Law 117-263, section 5934",
+  "publisher": "United States Congress",
+  "page_url": "https://www.congress.gov/117/plaws/publ263/PLAW-117publ263.htm",
+  "download_url": "https://www.congress.gov/117/plaws/publ263/PLAW-117publ263.htm",
+  "date": "2022-12-23",
+  "terms": "public law text",
+  "used_for": "rule quoted in README.md"
+ }
+]

@@ -36,6 +36,8 @@
   --agreed: #2E86B8;
   --eased: #D69A2D;
   --hunt-open: #DDA06A;
+  --own-public: #7FA05A;
+  --own-firm: #C99A4B;
   --hunt-special: #EAD79F;
   --hunt-line: #7E4518;
   --mine: #7B2D8E;
@@ -80,6 +82,8 @@
   --agreed: #4F9CCB;
   --eased: #C98F2B;
   --hunt-open: #A7683A;
+  --own-public: #7FA05A;
+  --own-firm: #C99A4B;
   --hunt-special: #7F7244;
   --hunt-line: #E8A874;
   --mine: #D9A1EA;
@@ -182,6 +186,7 @@ svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.7; strok
 .find input {
   width: 100%; height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); font-size: 16px;
 }
+.find input { text-overflow: ellipsis; }
 .find input::placeholder { color: var(--soft); opacity: 1; }
 .find input::-webkit-search-cancel-button { appearance: none; width: 24px; height: 24px; background: var(--soft); -webkit-mask: url(img/clear.svg) center / 20px no-repeat; mask: url(img/clear.svg) center / 20px no-repeat; }
 .kinds {

@@ -10,7 +10,12 @@ const LOADS_AT_ONCE = 6;                         // packs being downloaded at th
 const PACKS_KEPT = 30;
 const SILENCE = 20000;                           // a download without a single new byte for this long is started again
 
+const LINES = new Set(['vec', 'land', 'own']);    // tiles of lines and areas; all others are pictures
+
 const where = {};                                // theme -> Map('z/x/y' -> name of the pack)
+const together = {};                             // theme -> how many levels up the tile lies whose finer tiles are deflated together (0: each on its own)
+const opened = new Map();                        // the last few such groups, unpacked
+const squares = {};                              // theme -> [{ from, to, deep, packs: Map('Z/X/Y' -> name) }]: a pack has all tiles of the zoom levels from-to inside one square
 const packs = new Map();                         // pack name -> Promise(Map(key -> tile as text)), least recently used first
 const decoded = new Map();                       // small store of decoded larger tiles
 const jobs = new Map();                          // id -> a tile that was asked for and not cancelled
@@ -21,6 +26,18 @@ self.onmessage = ({ data: m }) => {
   if (m.type === 'start') {
     base = m.base;
     for (const [theme, rows] of Object.entries(m.index)) {
+      if (rows.blocks) {
+        const groups = new Map();
+        for (const [, from, to, Z, X, Y, mark] of rows.blocks) {
+          if (!groups.has(from)) groups.set(from, { from, to, deep: 0, packs: new Map() });
+          const g = groups.get(from);
+          g.deep = Math.max(g.deep, Z);
+          g.packs.set(Z + '/' + X + '/' + Y, theme + '-' + mark);
+        }
+        squares[theme] = [...groups.values()];
+        together[theme] = rows.group || 0;
+        continue;
+      }
       const map = where[theme] = new Map();
       for (const [, zooms, mark] of rows) {
         const name = theme + '-' + mark;
@@ -32,7 +49,7 @@ self.onmessage = ({ data: m }) => {
     setShade(1);
   } else if (m.type === 'tile') {
     jobs.set(m.id, m);
-    m.packs = m.theme === 'vec' ? new Set([where.vec.get(m.z + '/' + m.x + '/' + m.y)].filter(Boolean)) : sources(m.theme, m.z, m.x, m.y);
+    m.packs = LINES.has(m.theme) ? new Set(parts(m.theme, m.z, m.x, m.y).map(t => home(m.theme, ...t)).filter(Boolean)) : sources(m.theme, m.z, m.x, m.y);
     Promise.all([...m.packs].map(name => pack(name))).then(() => { if (jobs.has(m.id)) { queue.push(m); next(); } }, e => done(m, { error: String(e && e.message || e) }));
   } else if (m.type === 'cancel') {
     jobs.delete(m.id);
@@ -188,6 +205,22 @@ function bytes(text) {
   return short ? a.subarray(0, a.length - short) : a;
 }
 
+/** The name of the pack that holds this tile, or would hold it. */
+function home(theme, z, x, y) {
+  if (where[theme]) return where[theme].get(z + '/' + x + '/' + y);
+  for (const g of squares[theme] || []) {
+    if (z < g.from || z > g.to) continue;
+    for (let Z = 0; Z <= Math.min(z, g.deep); Z++) {
+      const name = g.packs.get(Z + '/' + (x >> z - Z) + '/' + (y >> z - Z));
+      if (name) return name;
+    }
+  }
+  return undefined;
+}
+
+/** The stored tiles that a tile of lines is made from: itself, or its four finer ones where its own zoom level is left out to save room. */
+const parts = (theme, z, x, y) => (squares[theme] && !squares[theme].some(g => z >= g.from && z <= g.to) ? [0, 1, 2, 3].map(i => [z + 1, 2 * x + (i & 1), 2 * y + (i >> 1)]) : [[z, x, y]]);
+
 async function read(theme, key) {
   const name = where[theme] && where[theme].get(key);
   if (!name) return null;
@@ -225,15 +258,39 @@ function sources(theme, z, x, y, names = new Set()) {
 // ---------- pictures ----------
 
 async function make(theme, z, x, y) {
-  if (theme === 'vec') {
-    const b = await read('vec', z + '/' + x + '/' + y);
-    return b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer() : new ArrayBuffer(0);
+  if (LINES.has(theme)) {
+    const from = await Promise.all(parts(theme, z, x, y).map(t => lines(theme, ...t)));
+    return from.length > 1 ? join(from) : from[0] || new ArrayBuffer(0);
   }
   if (theme === 'dem') return ground(z, x, y);
   if (theme === 'rem') return aboveRiver(z, x, y);
   if (theme === 'relief') return relief(z, x, y);
   if (theme === 'heat') return heat(z, x, y);
   return photo(theme, z, x, y);
+}
+
+const inflate = s => new Response(new Blob([bytes(s)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+
+/** One stored tile of lines, unpacked, or null. */
+async function lines(theme, z, x, y) {
+  const name = home(theme, z, x, y), g = together[theme] || 0, key = z + '/' + (x >> g) + '/' + (y >> g);
+  if (!name) return null;
+  const s = (await pack(name)).get(key);
+  if (!s) return null;
+  if (!g) return inflate(s);
+  const id = theme + key, b = opened.get(id) || inflate(s);
+  opened.delete(id);
+  opened.set(id, b);
+  b.catch(() => opened.delete(id));
+  while (opened.size > 24) opened.delete(opened.keys().next().value);
+  const all = await b, v = new DataView(all), n = v.getUint32(0, true);               // the number of tiles, then x, y and length of each, then the tiles
+  let at = 4 + 12 * n;
+  for (let i = 0; i < n; i++) {
+    const o = 4 + 12 * i, long = v.getUint32(o + 8, true);
+    if (v.getUint32(o, true) === x && v.getUint32(o + 4, true) === y) return all.slice(at, at + long);
+    at += long;
+  }
+  return null;
 }
 
 const picture = (b, options) => createImageBitmap(new Blob([b]), options);
@@ -266,6 +323,7 @@ async function cut(theme, key, d, x, y, how) {
 
 async function photo(theme, z, x, y) {
   const t = nearest(theme, z, x, y);
+  if (squares.land && (!t || z < 8 || (t.d > 1 && z - t.d < 13))) return blank([0, 0, 0, 0]);      // all of Minnesota is drawn, but only the refuge has photos: beyond them the drawn map shows
   if (!t) return blank([112, 120, 98, 255]);
   if (t.d === 0) return picture(await read(t.theme, t.key));
   return (await cut(t.theme, t.key, t.d, x, y)).transferToImageBitmap();
@@ -424,6 +482,155 @@ async function heights(at) {
     }
   }
   return out;
+}
+
+// ---------- a tile of lines from its four finer ones ----------
+
+const EDGED = new Set(['water', 'parks', 'hunting', 'unit-edge']);      // areas with a line around them
+const BIG = 15000;                                // a house needs about 7,000 square feet to be seen one level farther out; in steps of the grid below, where one step is 8 inches
+
+/** Reads the fields of a protocol buffer: f(number, value, or beginning and end). */
+function fields(b, i, end, f) {
+  const num = () => { let v = 0, m = 1, c; do { c = b[i++]; v += (c & 127) * m; m *= 128; } while (c > 127); return v; };
+  while (i < end) {
+    const k = num(), w = k & 7;
+    if (w === 2) { const l = num(); f(k >>> 3, i, i + l); i += l; } else if (w === 0) f(k >>> 3, num()); else i += w === 1 ? 8 : 4;
+  }
+}
+
+const JOINED = [Uint8Array.from([106]), Uint8Array.from([40, 1])];                 // the key "j" and the value 1: the edge of this area is not a shore, see style.js
+const num7 = x => { const o = []; while (x > 127) { o.push(x & 127 | 128); x = Math.floor(x / 128); } o.push(x); return o; };
+const bytesOf = list => { let n = 0; for (const x of list) n += x < 128 ? 1 : x < 16384 ? 2 : x < 2097152 ? 3 : x < 268435456 ? 4 : 5; return n; };
+/** The rings of an area as lists of x, y, x, y, … */
+function rings(num, more, un, times) {
+  const all = [];
+  let x = 0, y = 0, ring = null;
+  while (more()) {
+    const c = num();
+    if ((c & 7) === 7) continue;
+    if ((c & 7) === 1) all.push(ring = []);
+    for (let n = c >>> 3; n; n--) ring.push(x += un(num()) * times, y += un(num()) * times);
+  }
+  return all;
+}
+/** The lines of a shore without the straight pieces along the edge of a tile, where a lake was only cut. */
+function shoreOf(list, closed, E) {
+  const edge = v => v <= 0 || v >= E, out = [];
+  for (const r of list) {
+    let part = [];
+    const n = r.length;
+    for (let j = 0; j < n + (closed ? 2 : 0); j += 2) {
+      const x = r[j % n], y = r[(j + 1) % n], p = part.length;
+      if (p && ((x === part[p - 2] && edge(x)) || (y === part[p - 1] && edge(y)))) { if (p > 2) out.push(part); part = []; }
+      part.push(x, y);
+    }
+    if (part.length > 2) out.push(part);
+  }
+  return out;
+}
+function turn(r) {
+  let sum = 0;
+  for (let j = 0, l = r.length; j < l; j += 2) sum += r[j] * r[(j + 3) % l] - r[(j + 2) % l] * r[j + 1];
+  return sum;
+}
+function room(r) {
+  let w = Infinity, e = -Infinity, n = Infinity, s = -Infinity;
+  for (let j = 0; j < r.length; j += 2) { w = Math.min(w, r[j]); e = Math.max(e, r[j]); n = Math.min(n, r[j + 1]); s = Math.max(s, r[j + 1]); }
+  return (e - w) * (s - n);
+}
+/** Writes lines or rings as commands and steps; the first step starts from (px, py). */
+function write(out, list, px, py, zig, close) {
+  for (const r of list) {
+    out.push(9, zig(r[0] - px), zig(r[1] - py), (r.length / 2 - 1) * 8 + 2);
+    for (let j = 2; j < r.length; j += 2) out.push(zig(r[j] - r[j - 2]), zig(r[j + 1] - r[j - 1]));
+    px = r[r.length - 2]; py = r[r.length - 1];
+    if (close) out.push(15);
+  }
+}
+
+/** The four tiles lie side by side in a grid twice as fine, so that only the first point of every shape has to be moved. */
+function join(four) {
+  const layers = new Map(), text = new TextDecoder(), letters = b => { let s = ''; for (const c of b) s += String.fromCharCode(c); return s; };
+  const E = 8192;                                  // the grid of one of the four; coarser ones are brought to it
+  four.forEach((buffer, q) => {
+    if (!buffer) return;
+    const b = new Uint8Array(buffer), ox = (q & 1) * E, oy = (q >> 1) * E;
+    fields(b, 0, b.length, (n, s, e) => {
+      if (n !== 3) return;
+      let name = '', grid = 4096;
+      const keys = [], vals = [], shapes = [];
+      fields(b, s, e, (n, s, e) => { if (n === 1) name = text.decode(b.subarray(s, e)); else if (n === 5) grid = s; else if (n === 3) keys.push([s, e]); else if (n === 4) vals.push([s, e]); else if (n === 2) shapes.push([s, e]); });
+      if (!layers.has(name)) layers.set(name, { keys: new Map(), vals: new Map(), out: [], size: 0 });
+      const L = layers.get(name), index = (map, at, own) => { const part = own || b.subarray(at[0], at[1]), id = letters(part); if (!map.has(id)) map.set(id, [map.size, part]); return map.get(id)[0]; };
+      const k = keys.map(x => index(L.keys, x)), v = vals.map(x => index(L.vals, x)), times = E / grid;
+      for (const [s, e] of shapes) {
+        let type = 0, tags = [], g = null;
+        fields(b, s, e, (n, s, e) => { if (n === 3) type = s; else if (n === 2) tags = [s, e]; else if (n === 4) g = [s, e]; });
+        if (!g) continue;
+        const o = [], put = x => { while (x > 127) { o.push(x & 127 | 128); x = Math.floor(x / 128); } o.push(x); };
+        const t = [];
+        if (tags.length) { let i = tags[0], odd = false; while (i < tags[1]) { let x = 0, m = 1, c; do { c = b[i++]; x += (c & 127) * m; m *= 128; } while (c > 127); t.push(odd ? v[x] : k[x]); odd = !odd; } }
+        // the shape: commands and steps; the steps grow with the grid, the first one is also moved to its quarter
+        const shape = [];
+        let i = g[0], first = true;
+        const num = () => { let x = 0, m = 1, c; do { c = b[i++]; x += (c & 127) * m; m *= 128; } while (c > 127); return x; }, un = x => (x & 1 ? -(x + 1) / 2 : x / 2), zig = x => (x < 0 ? -2 * x - 1 : 2 * x);
+        const lines = (type === 3 && name === 'buildings') || EDGED.has(name) ? rings(num, () => i < g[1], un, times).filter(r => r.length > (type === 3 ? 5 : 3)) : null;
+        if (name === 'buildings' && lines) {                                        // only the large ones
+          let keep = false;
+          const some = lines.filter(r => (turn(r) > 0 ? keep = room(r) > BIG : keep));      // a ring the other way round is a courtyard of the house before it
+          if (!some.length) continue;
+          write(shape, some, -ox, -oy, zig, true);
+        } else if (lines && type === 2) {                                           // a shore in a tile where the two maps meet, see build/state/border.py
+          const shore = shoreOf(lines, false, E);
+          if (!shore.length) continue;
+          write(shape, shore, -ox, -oy, zig, false);
+        } else if (lines) {                                                         // lakes, rivers and lands: their edges become lines of their own, without the straight edges where the four tiles were cut
+          write(shape, lines, -ox, -oy, zig, true);
+          const j = index(L.keys, null, JOINED[0]), marked = t.some((v, n) => n % 2 === 0 && v === j), shore = marked ? [] : shoreOf(lines, true, E);      // marked: its shore is in the tile already
+          if (shore.length) {
+            const o = [], line = [], tags = t.length ? [18, ...num7(bytesOf(t)), ...t.flatMap(num7)] : [];
+            write(line, shore, -ox, -oy, zig, false);
+            const inner = tags.length + 2 + 1 + num7(bytesOf(line)).length + bytesOf(line);
+            o.push(18, ...num7(inner), ...tags, 24, 2, 34, ...num7(bytesOf(line)));
+            for (const v of line) o.push(...num7(v));
+            L.out.push(Uint8Array.from(o));
+          }
+          if (!marked) t.push(j, index(L.vals, null, JOINED[1]));
+        }
+        while (i < g[1]) {
+          const c = num();
+          shape.push(c);
+          if ((c & 7) === 7) continue;
+          for (let n = c >>> 3; n; n--) {
+            let dx = un(num()) * times, dy = un(num()) * times;
+            if (first) { dx += ox; dy += oy; first = false; }
+            shape.push(zig(dx), zig(dy));
+          }
+        }
+        const a = bytesOf(t), d = bytesOf(shape), inner = (t.length ? 1 + bytesOf([a]) + a : 0) + 2 + 1 + bytesOf([d]) + d;
+        put(18); put(inner);
+        if (t.length) { put(18); put(a); t.forEach(put); }
+        o.push(24, type); put(34); put(d); shape.forEach(put);
+        L.out.push(Uint8Array.from(o));
+      }
+    });
+  });
+  const all = [], field = (n, b) => [Uint8Array.from([n << 3 | 2, ...num7(b.length)]), b];
+  let size = 0;
+  for (const [name, L] of layers) {
+    if (!L.out.length) continue;
+    const body = [...field(1, new TextEncoder().encode(name)), ...L.out];
+    for (const [, part] of L.keys.values()) body.push(...field(3, part));
+    for (const [, part] of L.vals.values()) body.push(...field(4, part));
+    body.push(Uint8Array.from([40, ...num7(2 * E), 120, 2]));
+    const n = body.reduce((s, b) => s + b.length, 0), head = Uint8Array.from([26, ...num7(n)]);
+    all.push(head, ...body);
+    size += head.length + n;
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const b of all) { out.set(b, at); at += b.length; }
+  return out.buffer;
 }
 
 // ---------- heat map of the person's own photos ----------

@@ -61,12 +61,26 @@ export async function startTiles(onTrouble) {
 }
 
 /** The finest zoom level of a kind of tile; 0 when there are none. */
-export const finest = theme => Math.max(0, ...(index[theme] || []).flatMap(([, zoomList]) => Object.keys(zoomList).map(Number)));
+export const finest = theme => (index[theme] && index[theme].blocks ? Math.max(...index[theme].blocks.map(r => r[2])) : Math.max(0, ...(index[theme] || []).flatMap(([, zoomList]) => Object.keys(zoomList).map(Number))));
+
+let sharp = null;
+/** Is there a sharp aerial photo of this place [longitude, latitude]? */
+export function hasPhoto(p) {
+  sharp = sharp || new Set((index.aerial || []).flatMap(([, zoomList]) => (zoomList[13] || '').split(' ')));
+  return sharp.has(tx(p[0], 8192) + '_' + ty(p[1], 8192));
+}
 
 /** Which packs hold the tiles needed to show a place at a given zoom. */
 export function packsFor(themes, zooms, box) {
   const names = new Set();
   for (const theme of themes) {
+    if (index[theme] && index[theme].blocks) {                                      // packed by squares, see tiles-worker.js
+      for (const [, from, to, Z, X, Y, mark] of index[theme].blocks) {
+        const k = 2 ** Z;
+        if (zooms.some(z => z >= from && z <= to) && X >= tx(box[0], k) && X <= tx(box[2], k) && Y >= ty(box[3], k) && Y <= ty(box[1], k)) names.add(theme + '-' + mark);
+      }
+      continue;
+    }
     for (const [, zoomList, mark] of index[theme] || []) {
       for (const z of zooms) {
         if (!zoomList[z]) continue;
@@ -95,7 +109,7 @@ export function sizeOf(names) {
   let n = 0;
   for (const name of names) {
     const [theme, mark] = name.split('-');
-    n += index[theme].find(row => row[2] === mark)[0];
+    n += (index[theme].blocks || index[theme]).find(row => row[row.length - 1] === mark)[0];
   }
   return n;
 }

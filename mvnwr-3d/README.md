@@ -2,20 +2,24 @@
 
 An interactive 3D map of the Minnesota Valley National Wildlife Refuge for a phone. It covers the whole area of the printed
 wall map in [`../mvnwr-map`](../mvnwr-map), from Fort Snelling to Henderson, and the separate Round Lake Unit in Arden Hills,
-with the same colors, lettering and refuge borders.
+with the same colors, lettering and refuge borders. The Android app also holds a map of all Minnesota with its parks, wildlife lands,
+playgrounds, roads, lakes, rivers and towns, and it works without internet.
 
-This is an unofficial map. It was not made or approved by the U.S. Fish and Wildlife Service.
+This is an unofficial map. It was not made or approved by the U.S. Fish and Wildlife Service or any other agency.
 
 ## Two ways to use it
 
 | | Web link | Android app |
 |---|---|---|
-| Where | a private page on claude.ai; its owner has the link | a file of about 210 MB; GitHub does not take files of that size, so it is not in this repository, but it can be built from it (see below) |
+| Where | a private page on claude.ai; its owner has the link | a file of about 480 MB; GitHub does not take files of that size, so it is not in this repository, but it can be built from it (see below) |
+| Covers | the refuge from Fort Snelling to Henderson | the same, and all of Minnesota |
 | Needs | an internet connection and a current browser | Android 8 or newer; no connection after it is installed |
 | Shows where you are standing | no, the page's host does not allow it | yes, with the round button at the right; the position never leaves the phone |
 | Heat map of your own photos | from the copy that Google Photos makes for download | from the photos on the phone, and from that copy |
 | Notes on places, routes from GPX files | yes, kept in the browser | yes, kept on the phone |
 | Records your routes | no | yes, also while the screen is off |
+| Parks, forests, wildlife lands and natural areas of all Minnesota, 5,175 playgrounds | no | yes |
+| Owners of land in the seven counties of the Twin Cities | no | yes |
 | Who can open it | only its owner, until the owner shares it | anyone who has the file |
 
 ### Installing the Android app
@@ -25,7 +29,7 @@ This is an unofficial map. It was not made or approved by the U.S. Fish and Wild
    switch on **Allow from this source**, go back.
 3. Tap **Install**. The app is called **MN Valley 3D**.
 
-About 450 MB must be free; the downloaded file can be deleted afterwards. Two things can get in the way:
+About 1.5 GB must be free while it is installed; the downloaded file can be deleted afterwards. Two things can get in the way:
 
 - On many Samsung phones a setting called **Auto Blocker** stops every app that does not come from a store
   ([Samsung's explanation](https://www.samsung.com/us/support/answer/ANS10003636/)). Switch it off under Settings, Security and privacy,
@@ -55,6 +59,9 @@ updated this way: a setting under *Developer options* that takes 24 hours to bec
 - records walks, runs, hikes and bicycle rides with distance, time, pace and height, shows them mile by mile, and lets you watch them in 3D;
   reads and writes GPX files, the format of OsmAnd and most other map apps
 - finds units, trails, places, towns, lakes, creeks, parks, animals, activities and rules by name
+- in the Android app: the whole state in the same drawing, with the hills of the North Shore and the river bluffs in 3D; cards for about 9,500 state,
+  national, regional, county and city parks, forests, wildlife lands and natural areas (what to do there, hours, fees, hunting, dogs, camping, where to park);
+  notable playgrounds; and, where the switch "Owners of land" is on, the owner of each piece of land in the Twin Cities from the tax records of the counties
 - flies along the 68 miles of river from Henderson to Fort Snelling, and walks along each trail with a drawing of its ups and downs
 - raises the river by up to 24 feet above its level on this map (the level of May 2022, when the ground was measured), with marks for the start of
   flooding in Savage, June 2024 and April 1965
@@ -68,6 +75,7 @@ updated this way: a setting under *Developer options* that takes 24 hours to bec
 | `web/data/tiles/` | the ground heights, shading, photos and map lines, 263 MB. Too large for this repository; they are inside the Android file and in the web link |
 | `android/` | the Android app around it and its build script |
 | `build/` | the scripts that make everything in `web/data/`, and `layers.tar.xz`, the finished map layers and the checked facts with their sources |
+| `build/state/` | the scripts that make the map of all Minnesota for the Android app, and what is known about each source |
 
 The web link may hold at most 256 MiB in one version. The tiles use nearly all of that, so the closest photos follow the trails and places.
 
@@ -100,13 +108,14 @@ A pack is a JSON file with one map tile per line: its place `zoom/x/y` and its c
    `build/fine/pits.py <folder>/rem` keeps the high water out of two dry gravel pits.
 6. `build/app_data.py <layers> <facts.json> <height grid> web/data` makes the cards, labels, borders and trail profiles.
 7. `build/pack.py <folder> web/data` puts all tiles into JSON packs, because the web host accepts only common file types.
-8. `android/build.sh web minnesota-valley-3d.apk` makes the Android file. A new version needs a higher `VERSION_CODE` (1, 2 and 3 are used)
+8. `build/state/` adds all of Minnesota, see [its own description](build/state/README.md). The result is a folder `app/`, which takes the place of `web` in the next step.
+9. `android/build.sh web minnesota-valley-3d.apk` makes the Android file. A new version needs a higher `VERSION_CODE` (1 to 4 are used)
    and the same signing key, or phones refuse it as an update. The key is not in this repository; the owner of the app has it as
    two files, `release.p12` and `password`, which belong into `android/keys/`.
 
 ## Sources
 
-All data is public and official. The full list, with the pages behind each card and the day they were read, is in the app:
+For the refuge map all data is public and official. The full list, with the pages behind each card and the day they were read, is in the app:
 Layers, then "About this map". The main ones:
 
 - refuge land, trails, hunting areas, parking: U.S. Fish and Wildlife Service
@@ -118,6 +127,16 @@ Layers, then "About this map". The main ones:
 - regional parks and trails: Metropolitan Council
 - roads and railroads: U.S. Census Bureau; Minnesota Department of Transportation; the counties
 - river gauge heights: National Weather Service; river flow: U.S. Geological Survey
+
+The map of all Minnesota outside of the refuge region is drawn from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, under the
+Open Database License, taken from the tiles of [Protomaps](https://protomaps.com). Parks and lands come from the Minnesota Department of Natural
+Resources, the National Park Service, the U.S. Fish and Wildlife Service, the U.S. Forest Service, the Metropolitan Council, counties, cities and the
+Protected Areas Database of the U.S. Geological Survey; ground heights from the 3D Elevation Program of the U.S. Geological Survey through the Terrain
+Tiles on Amazon Web Services; owners of land from the seven counties through the Metropolitan Council (MetroGIS). The lists with addresses, dates and terms
+are in `build/state/sources/`.
+
+The owners of land are only inside the Android file, not in this repository and not in the web link: the records are public, but they hold the names of
+private people, so the file should not be passed on. The app shows a name only for a piece of land that is tapped or seen from close by, and has no search for names of people.
 
 ## Text that will go out of date
 

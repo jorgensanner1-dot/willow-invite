@@ -1,7 +1,7 @@
 // Starts the app and connects the map, the buttons and the sheet.
 import { Map as View, LngLat, Marker } from '../vendor/maplibre-gl.mjs';
-import { startTiles, preload, packsFor, sizeOf, finest } from './tiles.js';
-import { makeStyle, colors, recolor, parksLine, GROUP, SHARP, empty } from './style.js';
+import { startTiles, preload, packsFor, sizeOf, finest, hasPhoto } from './tiles.js';
+import { makeStyle, colors, recolor, parksLine, landTint, rankOfLand, withState, GROUP, SHARP, empty } from './style.js';
 import { addSigns } from './signs.js';
 import { isDark, setLook, tint, whenLookChanges } from './look.js';
 import { $, el, svg, clamp, miles, note, number, still, wide } from './dom.js';
@@ -11,17 +11,22 @@ import { fly, flying, stopFlight, pauseFlight, redrawFlight } from './flight.js'
 import { openWater, closeWater, waterOpen, repaintWater } from './water.js';
 import { startPhotos, photosSwitched, photosAt, photosPage, viewerOpen, closeViewer } from './photos.js';
 import { startMine, minePage, addNote, openNote, openRoute, recording } from './mine.js';
+import { startLands, lands, nearestTown, cityAt, openLand, openPlay, openOwner, ownersNote, spotKind } from './lands.js';
 import { along, circle, inside, measure, metres } from './geo.js';
 import { COVER_RIVER } from './cover-river.js';
 
 const IN_ANDROID_APP = /MVNWRApp\//.test(navigator.userAgent);
-const AREA = [[-94.09, 44.52, -93.0, 44.925], [-93.32, 44.9, -93.02, 45.11]];      // the middle of the screen stays inside these
-const NEAREST = 19, FARTHEST = 8.2, STEEPEST = 78;
+const VALLEY = [[-94.09, 44.52, -93.0, 44.925], [-93.32, 44.9, -93.02, 45.11]];
+let AREA = VALLEY;                                                                  // the middle of the screen stays inside these
+let whole = false;                                                                  // the Android app holds the map of all Minnesota, the link only the valley
+const COARSE = [-95.62, 43.07, -91.41, 46.07];                                      // from far away the aerial photos reach this far, close to the ground only around the refuge
+const NEAREST = 19, STEEPEST = 78;
+let FARTHEST = 8.2;
 
 let map, data, views;
 const settings = {
   ground: 'map', rise: 2.5, look: 'auto',
-  show: { units: true, approved: false, hunting: false, trails: true, places: true, parks: true, roads: true, buildings: true, names: true, photos: false, notes: true, routes: true },
+  show: { units: true, approved: false, hunting: false, trails: true, places: true, parks: true, wild: true, forests: true, play: true, owners: false, roads: true, buildings: true, names: true, photos: false, notes: true, routes: true },
 };
 
 /** The whole valley: away from the viewer on an upright screen, from left to right on one that is wider than high. */
@@ -78,6 +83,12 @@ async function start(kept) {
     else if (on) note('The connection is interrupted. The map goes on loading by itself when it is back', 8000);
   });
   if (!finest(settings.ground)) settings.ground = 'map';
+  whole = finest('land') > 0;
+  if (whole) {
+    AREA = [[-97.35, 43.42, -89.4, 49.45]];
+    FARTHEST = 5.35;
+    withState();
+  }
   const home = valley(), first = view || home;
   const [lon, lat] = first.center, z = Math.floor(first.zoom), r = Math.max(0.006, 0.42 * 2 ** (9.75 - first.zoom));
   const box = [lon - r, lat - r * 0.7, lon + r, lat + r * 0.7], picture = settings.ground === 'map' ? 'relief' : settings.ground, p = Math.min(finest(picture), Math.round(first.zoom + (SHARP ? 1.58 : 0.42)));
@@ -93,9 +104,9 @@ async function start(kept) {
   clearInterval(looking);
   size = 0;
   growCoverRiver(1);
-  state.textContent = 'Drawing the valley';
+  state.textContent = whole ? 'Drawing the map' : 'Drawing the valley';
 
-  const shown = { labels, finest: Object.fromEntries(['dem', 'rem', 'relief', 'aerial', 'spring'].map(theme => [theme, finest(theme)])), river: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: data.river.line.map(p => [p[0], p[1]]) } } };
+  const shown = { labels, state: whole, finest: Object.fromEntries(['dem', 'rem', 'relief', 'aerial', 'spring'].map(theme => [theme, finest(theme)])), river: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: data.river.line.map(p => [p[0], p[1]]) } } };
   const began = isDark();
   map = new View({
     container: 'map',
@@ -135,6 +146,8 @@ async function start(kept) {
   watchSpeed();
   startPhotos(map, app);
   startMine(map, app, nameOf);
+  startLands(map, app);
+  if (whole) setTimeout(() => lands().then(where, () => {}), 2500);
   $('cover').classList.add('gone');
   setTimeout(() => $('cover').remove(), 900);
   if (view) return;
@@ -216,7 +229,9 @@ function keepInside(at, zoom) {
     const p = [clamp(at.lng, w, e), clamp(at.lat, s, n)], d = Math.hypot((p[0] - at.lng) * 0.71, p[1] - at.lat);
     if (d < off) [best, off] = [p, d];
   }
-  return { center: new LngLat(best[0], best[1]), zoom: clamp(zoom, FARTHEST, NEAREST) };
+  const z = clamp(zoom, FARTHEST, NEAREST);
+  if (z < 7.5) best[1] = Math.max(best[1], 41.05 + (innerHeight / 2 - 60) * 0.5 / 2 ** z);      // the drawn ground ends at 41 degrees north, and the lower edge of the screen stays above it
+  return { center: new LngLat(best[0], best[1]), zoom: z };
 }
 
 // ---------- what other parts of the app may ask for ----------
@@ -234,6 +249,10 @@ function tellSlider(panel) {
 const app = {
   settings,
   get data() { return data; },
+  /** Does this app hold all of Minnesota? */
+  get whole() { return whole; },
+  /** Waits for the names and lists of all Minnesota, where there are any. */
+  ready: () => (whole ? lands().catch(() => {}) : Promise.resolve()),
   has: theme => finest(theme) > 0,
 
   padding() {
@@ -276,6 +295,7 @@ const app = {
     settings.ground = kind;
     applyGround();
     remember();
+    if (whole && kind !== 'map' && !overPhoto()) note('The aerial photos cover the refuge and the land around it, from Henderson to Minneapolis and St. Paul. Here you still see the drawn map', 9000, ['Go to the refuge', () => app.lookAtValley()]);
     return true;
   },
   setLook(to) {
@@ -290,6 +310,10 @@ const app = {
     if (key === 'photos') {
       seeThrough();
       photosSwitched(on);
+    }
+    if (key === 'owners') {
+      seeThrough();
+      if (on) ownersNote();
     }
     remember();
   },
@@ -343,6 +367,44 @@ const app = {
     beyond = [];
     go(valley);
   },
+  /** All of Minnesota from above. */
+  lookAtState() {
+    close();
+    follows = false;
+    go(() => {
+      const pad = app.padding(), w = innerWidth - pad.left, h = innerHeight - pad.top - pad.bottom;
+      return { center: [-94.55, 46.35], zoom: clamp(Math.log2(54000 / Math.max(560000 / w, 700000 / h)), FARTHEST, 7), pitch: tilted(24), bearing: 0 };
+    });
+  },
+  /** One of the parks, forests or wildlife lands of the state; `box` is its west, south, east and north end. */
+  lookAtLand({ i, at, box, trail, least, name }, stay) {
+    follows = false;
+    const point = box[0] === box[2] && box[1] === box[3];                           // only its position is known
+    app.pick(point ? { type: 'Feature', properties: { kind: 'place', n: name }, geometry: { type: 'Point', coordinates: at } } : null);
+    markLand(i, trail);
+    if (stay) return app.rest(stay);
+    const [w, s, e, n] = box, mid = [(w + e) / 2, (s + n) / 2], k = Math.cos(mid[1] * Math.PI / 180) * 111320, across = Math.max((e - w) * k, 260), high = Math.max((n - s) * 110600, 260);
+    go(() => {
+      const pad = app.padding(), wide = Math.max(200, innerWidth - pad.left - pad.right), tall = Math.max(200, innerHeight - pad.top - pad.bottom), pitch = tilted(50);
+      return { center: across + high > 900 ? mid : at, zoom: clamp(Math.log2(78271.517 * Math.cos(mid[1] * Math.PI / 180) / Math.max(across * 1.2 / wide, high * 1.15 / (tall * (pitch ? 1.2 : 1)))), least || FARTHEST, 15.6), pitch, bearing: 0 };
+    });
+  },
+  /** Draws a line around the piece of land that was tapped. A piece that lies in two tiles comes in two parts, which are cut at the edges of the tiles. */
+  markOwner(t, at) {
+    const same = JSON.stringify(t), cut = v => { const f = (v % 1 + 1) % 1; return Math.abs(f - 4 / 256) < 3e-4 || Math.abs(f - 252 / 256) < 3e-4; }, X = lon => (lon + 180) / 360 * 16384, Y = lat => (0.5 - Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / 2 / Math.PI) * 16384;
+    const lines = map.queryRenderedFeatures({ layers: ['own-fill'] }).filter(f => JSON.stringify(f.properties) === same).flatMap(f => outline(f.geometry).coordinates).flatMap(ring => {
+      const parts = [[]];
+      ring.forEach((p, i) => {
+        const q = ring[i - 1];
+        if (q && ((Math.abs(X(p[0]) - X(q[0])) < 1e-4 && cut(X(p[0]))) || (Math.abs(Y(p[1]) - Y(q[1])) < 1e-4 && cut(Y(p[1]))))) parts.push([]);
+        parts[parts.length - 1].push(p);
+      });
+      return parts.filter(l => l.length > 1);
+    });
+    follows = false;
+    app.pick(lines.length ? { type: 'Feature', properties: { kind: 'unit' }, geometry: { type: 'MultiLineString', coordinates: lines } } : null);
+    app.rest(at);
+  },
   lookAtUnit(u, stay) {
     follows = false;
     app.pick({ type: 'Feature', properties: { kind: 'unit' }, geometry: outline(shapeOf(u.id)) });
@@ -394,6 +456,7 @@ const app = {
     const s = map.getSource('pick');
     if (!s) return;
     s.setData(thing || empty());
+    if (whole) markLand(-1);
     if (!thing) walker(null);
     const trail = thing && thing.type === 'FeatureCollection';                       // a trail: the big unit names would cover it
     map.setLayoutProperty('unit-names', 'visibility', settings.show.units && !trail ? 'visible' : 'none');
@@ -480,6 +543,12 @@ function walker(p) {
   }
 }
 
+/** The border of one of the state's lands, or the line of one of its trails, is drawn strongly; -1 for none. */
+function markLand(i, trail) {
+  for (const id of ['land-pick-case', 'land-pick']) map.setFilter(id, ['all', ['==', ['get', 'i'], trail ? -1 : i], ['has', 'e']]);
+  for (const id of ['land-way-pick-case', 'land-way-pick']) map.setFilter(id, ['==', ['get', 'i'], trail ? i : -1]);
+}
+
 const shapeOf = id => data.shapes.find(s => s.unit === id).geometry;
 /** The edges of an area as lines, for drawing a border around it. */
 const outline = g => ({ type: 'MultiLineString', coordinates: (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).flat() });
@@ -547,17 +616,32 @@ function canShowPhotos() {
   return photosWork;
 }
 
+/** Is the middle of the screen a photo? In the app with all of Minnesota they end at some distance from the refuge. */
+function overPhoto() {
+  if (settings.ground === 'map') return false;
+  if (!whole) return true;
+  const c = map.getCenter(), level = Math.floor(map.getZoom() + (SHARP ? 1.58 : 0.42));      // the zoom level of the photo tiles; see photo() in tiles-worker.js
+  return level > 10 ? hasPhoto([c.lng, c.lat]) : level > 7 && c.lng > COARSE[0] && c.lat > COARSE[1] && c.lng < COARSE[2] && c.lat < COARSE[3];
+}
+let styled = false;                                                                 // the lines are drawn for a photo below them
 function applyGround() {
-  const photo = settings.ground !== 'map', C = colors(isDark());
+  const photo = styled = overPhoto(), C = colors(isDark());
   const visible = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   for (const id of ['aerial', 'spring']) if (map.getLayer(id)) visible(id, settings.ground === id);
-  for (const id of ['relief', 'valley', 'marsh', 'water', 'water-line']) visible(id, !photo);
+  drawnUnder = null;
+  showDrawn();
   visible('units-fill', !photo && settings.show.units);
   visible('parks-fill', !photo && settings.show.parks);
   visible('buildings', !photo && settings.show.buildings);
   map.setPaintProperty('units-line', 'line-color', photo ? C.photo.units : C.refugeLine);
   map.setPaintProperty('approved-line', 'line-color', photo ? C.photo.approved : C.approved);
   map.setPaintProperty('parks-line', 'line-color', photo ? C.photo.parks : parksLine(C));
+  if (whole) {
+    for (const g of ['parks', 'wild', 'forests']) for (const l of ['line', 'limit']) map.setPaintProperty('land-' + g + '-' + l, 'line-color', photo ? { parks: C.photo.parks, wild: C.photo.wild, forests: C.photo.forest }[g] : landTint(C, 'landLine'));
+    map.setPaintProperty('own-line', 'line-color', photo ? C.photo.own : C.own);
+    map.setPaintProperty('paths', 'line-opacity', photo ? ['interpolate', ['linear'], ['zoom'], 15.5, 0.95, 18, 0.4] : ['match', ['get', 'k'], 'track', 0.65, 0.95]);
+    map.setPaintProperty('roads-service', 'line-opacity', photo ? 0 : ['interpolate', ['linear'], ['zoom'], 14.3, 0, 14.8, 0.9]);
+  }
   // over a photo the drawn lines step back on the way in, so that the real roads, paths and shores can be seen
   const less = (...stops) => ['interpolate', ['linear'], ['zoom'], ...stops];
   map.setPaintProperty('streams', 'line-opacity', photo ? less(14, 0.35, 16, 0) : 1);
@@ -572,22 +656,32 @@ function applyGround() {
   tint();
   seeThrough();
 }
-/** With the heat map on, the houses let it show through. */
+/** The drawn ground: hidden under a photo, except where all of Minnesota is in view and the photos end. */
+let drawnUnder = null;
+function showDrawn() {
+  const b = map.getBounds(), some = [0, 0.25, 0.5, 0.75, 1], part = (k, a, c) => a + (c - a) * k;
+  const on = settings.ground === 'map' || (whole && some.some(i => some.some(j => !hasPhoto([part(i, b.getWest(), b.getEast()), part(j, b.getSouth(), b.getNorth())]))));
+  if (on === drawnUnder) return;                                                    // the same as before
+  drawnUnder = on;
+  for (const id of ['relief', 'valley', 'marsh', 'water']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  map.setLayoutProperty('water-line', 'visibility', styled ? 'none' : 'visible');      // it lies above the photo
+}
+/** The houses let the heat map show through, and the borders of the pieces of land. */
 function seeThrough() {
-  map.setPaintProperty('buildings', 'fill-extrusion-opacity', ['interpolate', ['linear'], ['zoom'], 13, 0, 13.6, settings.show.photos ? 0.22 : 1]);
+  map.setPaintProperty('buildings', 'fill-extrusion-opacity', ['interpolate', ['linear'], ['zoom'], 13, 0, 13.6, settings.show.photos ? 0.22 : whole && settings.show.owners ? 0.4 : 1]);
 }
 
 function applyShown(key) {
-  const photo = settings.ground !== 'map';
-  for (const id of GROUP[key]) {
+  const photo = styled;
+  for (const id of GROUP[key] || []) {                                               // a kind of land that only the Android app has is not in the link
     const on = settings.show[key] && !(photo && (id === 'units-fill' || id === 'parks-fill' || id === 'buildings'));
     map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   }
 }
 
 function applyAll() {
-  for (const key of Object.keys(settings.show)) applyShown(key);
   applyGround();
+  for (const key of Object.keys(settings.show)) applyShown(key);
   if (settings.rise !== 2.5) setGroundHeight(settings.rise);
   else sharpen();
 }
@@ -633,7 +727,13 @@ function connect() {
   button('search-open', () => app.openPlaces(true));
   button('nav-places', () => app.openPlaces());
   button('nav-fly', () => app.flyRiver());
-  button('nav-water', () => { close(); openWater(map, app); app.fit(); });
+  button('nav-water', () => {
+    close();
+    const c = map.getCenter();
+    if (whole && !VALLEY.some(([w, s, e, n]) => c.lng > w && c.lng < e && c.lat > s && c.lat < n)) app.lookAtValley();      // the flood model is there for the Minnesota River in the refuge
+    openWater(map, app);
+    app.fit();
+  });
   button('nav-layers', () => app.openLayers());
   button('nav-mine', () => app.openMine());
   button('compass', () => { spin = 0; aim = null; map.easeTo({ bearing: 0, duration: still() ? 0 : 600 }); });
@@ -663,7 +763,7 @@ function connect() {
   let timer = 0;
   const whereSoon = () => { if (!timer) timer = setTimeout(() => { timer = 0; where(); }, 260); };
   map.on('move', whereSoon);
-  map.on('moveend', () => { whereSoon(); if (!flying()) remember(); });
+  map.on('moveend', () => { whereSoon(); if (!flying()) remember(); if (whole && settings.ground !== 'map') { if (overPhoto() !== styled) applyGround(); else showDrawn(); } });
   map.on('idle', whereSoon);
   where();
 
@@ -706,18 +806,22 @@ function connect() {
 function where() {
   const c = map.getCenter(), p = [c.lng, c.lat];
   const shape = data.shapes.find(s => inside(p, s.geometry));
-  let name = shape && views.unit(shape.unit).name + ' Unit';
+  let name = shape ? views.unit(shape.unit).name + ' Unit' : whole && cityAt(p);
   if (!name) {
     let best = null, off = 9000;
     for (const t of data.towns) {
       const d = metres(p, t.at);
       if (d < off) [best, off] = [t, d];
     }
+    if (whole) {
+      const t = nearestTown(p);
+      if (t && t.off < off) [best, off] = [t, t.off];
+    }
     name = best ? (off < 1500 ? best.name : 'Near ' + best.name) : '';
   }
   if (map.getZoom() < 11) name = '';                                               // from far away one point says little
-  const h = name ? map.queryTerrainElevation(p) : null;
-  const feet = h === null || h < 200 ? '' : number(Math.round(h / settings.rise / 0.3048 / 5) * 5) + ' ft above sea level';
+  const h = name ? map.queryTerrainElevation(p) : null, real = h === null ? 0 : h / settings.rise;
+  const feet = real < 150 ? '' : number(Math.round(real / 0.3048 / 5) * 5) + ' ft above sea level';      // no place in Minnesota lies lower than Lake Superior, 183 m
   $('here').replaceChildren(name ? el('b', {}, name) : '', name && feet ? el('br') : '', feet);
   app.arrange();
 }
@@ -728,11 +832,16 @@ function tap(e) {
   const on = ids => ids.filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none');
   const mine = on(['notes']), written = mine.length ? [...map.queryRenderedFeatures([x, y], { layers: mine }), ...map.queryRenderedFeatures([[x - 13, y - 6], [x + 13, y + 22]], { layers: mine })] : [];
   if (written.length) return openNote(written[0].properties.id, true);
-  const signs = { layers: on(['places', 'landmarks', 'unit-names', 'places-small']) };
-  const pins = [...map.queryRenderedFeatures([x, y], signs), ...map.queryRenderedFeatures([[x - 13, y - 6], [x + 13, y + 22]], signs)];      // what is under the finger comes before its neighbors
+  const signs = { layers: on(['places', 'landmarks', 'unit-names', 'places-small', 'play', 'land-spots', 'land-parks-signs', 'land-wild-signs', 'land-forests-signs', 'land-parks-names', 'land-wild-names', 'land-forests-names', 'land-way-names', 'mn-spots']) };
+  const pins = [...map.queryRenderedFeatures([x, y], signs), ...map.queryRenderedFeatures([[x - 13, y - 6], [x + 13, y + 22]], signs)].filter(f => f.properties.kind || f.properties.q !== undefined || f.properties.i !== undefined || f.layer.id === 'mn-spots');      // what is under the finger comes before its neighbors
   if (pins.length) {
     const f = pins[0].properties;
-    if (f.kind === 'unit') app.openUnit(f.id, true);
+    if (pins[0].layer.id === 'mn-spots') {                                          // no card, only a name and what it is
+      if (sheetOpen()) close();
+      note(f.n ? f.n + ', ' + spotKind(f.k).toLowerCase() : spotKind(f.k), 5000);
+    } else if (f.q !== undefined) openPlay(f.q, true, true);
+    else if (!f.kind) openLand(f.i, true, map.getZoom() > 13.5 && e.lngLat);
+    else if (f.kind === 'unit') app.openUnit(f.id, true);
     else app.openPlace(f.id, true, true);
     return;
   }
@@ -746,18 +855,35 @@ function tap(e) {
   if (own) return openRoute(own.properties.id, true, map.getZoom() > 14.5 && e.lngLat);
   const t = map.queryRenderedFeatures(near(11), { layers: on(['trails', 'trails-private']) }).find(f => data.trails.some(k => k.id === f.properties.i));
   if (t) return app.openTrail(t.properties.i, true, map.getZoom() > 14.5 && e.lngLat);
+  const way = whole && map.queryRenderedFeatures(near(9), { layers: on(['land-ways', 'land-ways-state', 'land-ways-regional']) })[0];
+  if (way) return openLand(way.properties.i, true, map.getZoom() > 11 && e.lngLat);
+  if (whole && settings.show.owners && map.getZoom() > 14 && !waterOpen()) {         // the pieces of land come before the parks and units that they lie in
+    const own = map.queryRenderedFeatures([x, y], { layers: ['own-fill'] })[0];
+    if (own) return openOwner(own.properties, at, true);
+    if (!map.queryRenderedFeatures({ layers: ['own-fill'] }).length) note('Here the owners are not known. They are there for the seven counties of the Twin Cities: Anoka, Carver, Dakota, Hennepin, Ramsey, Scott and Washington', 7000);
+  }
   const p = [e.lngLat.lng, e.lngLat.lat], shape = settings.show.units && data.shapes.find(s => inside(p, s.geometry));
   if (shape && !waterOpen()) return app.openUnit(shape.unit, true, map.getZoom() > 13.5 && e.lngLat);
+  const land = whole && !waterOpen() && landAt([x, y]);
+  if (land) return openLand(land.properties.i, true, map.getZoom() > 13.5 && e.lngLat);
   if (sheetOpen()) close();
   else app.pick(null);
+}
+
+/** The park, wildlife land or forest at a point of the screen: the smallest kind comes first, a national forest last. */
+function landAt(point) {
+  const layers = ['wild', 'parks', 'forests'].filter(g => settings.show[g]).map(g => 'land-' + g + '-touch');
+  if (!layers.length) return null;
+  return map.queryRenderedFeatures(point, { layers }).filter(f => f.properties.i !== undefined).sort((a, b) => rankOfLand(a.properties.k) - rankOfLand(b.properties.k))[0];
 }
 
 /** The unit, town or nearest town at a point, for the name of a route. */
 function nameOf(at) {
   const shape = data.shapes.find(s => inside(at, s.geometry));
   if (shape) return views.unit(shape.unit).name + ' Unit';
-  const near = data.towns.map(t => [metres(at, t.at), t]).filter(([d, t]) => d < 9000 && t.kind !== 'township').sort((a, b) => a[0] - b[0])[0];
-  return near ? near[1].name : '';
+  if (whole && cityAt(at)) return cityAt(at);
+  const near = data.towns.map(t => [metres(at, t.at), t]).filter(([d, t]) => d < 9000 && t.kind !== 'township').sort((a, b) => a[0] - b[0])[0], far = whole && nearestTown(at);
+  return near && !(far && far.off < near[0]) ? near[1].name : far && far.off < 30000 ? far.name : '';
 }
 
 // ---------- position of the phone (only in the Android app; the position never leaves the phone) ----------
@@ -812,6 +938,7 @@ function locate() {
     const held = keepInside({ lng: at[0], lat: at[1] }, 14).center;
     const shape = data.shapes.find(s => inside(at, s.geometry));
     if (metres([held.lng, held.lat], at) > Math.max(400, off)) {
+      if (whole) return note('You are outside of Minnesota, where this map ends', 8000);
       const u = nearestUnit(at);
       note('You are outside this map. The nearest part of the refuge is the ' + u.name + ' Unit, about ' + miles(u.off / 1609.34) + ' away in a straight line', 8000);
       return;

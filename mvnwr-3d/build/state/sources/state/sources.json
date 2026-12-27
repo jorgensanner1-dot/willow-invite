@@ -1,0 +1,162 @@
+[
+ {
+  "key": "dnr_parks",
+  "title": "State Parks, Recreation Areas, and Waysides",
+  "publisher": "Minnesota Department of Natural Resources",
+  "page_url": "https://gis.data.mn.gov/documents/a42128766db2447cb77a247d4a074173/about",
+  "download_url": "https://operations.gis.data.mn.gov/api/publicdownload/download/621/bdry_dnr_lrs_prk.gpkg",
+  "date": "2026-12-25 (content date in the metadata)",
+  "retrieved": "2026-12-27",
+  "terms": "\"Specific Constraints - This dataset is not to be used for legal representation and is for reference purposes only. Use of the data are constrained by the DNR GIS Data License Agreement. See the Distribution Liability section for a link. It is important that all users of this data understand that the two polygon layers communicate two entirely different realities: --The Statutory Boundary feature class (dnr_stat_plan_areas_prk) visually represents the formal legal description of the management unit's boundary as defined in Minnesota Statutes, maintained and published by the Minnesota Office of the Revisor of Statutes (https://www.revisor.leg.state.mn.us/statutes). This boundary does not in any way indicate that the State owns the land within the boundary or manages it. Quite often, the boundary includes parcels of privately owned land. We strongly urge all users of this data to display the Statutory Boundary polygons on maps by means of an outline rather than a solid fill to communicate that this is a statutory boundary only and not a boundary of State-owned or State-managed land. --The Managed Lands feature class (dnr_management_units_prk) shows within the statutory boundary of a management unit those specific areas that are managed by the Division of Parks and Trails as part of the management unit. These polygons can be shown on maps as solid fills if desired by users of the data if the intent is to communicate which lands are managed by the State as part of the management unit.\" Minnesota Department of Natural Resources General Data and Software License Agreement (https://www.dnr.state.mn.us/sitetools/data_software_license.html): \"MNDNR grants to you a personal, non-exclusive, non-transferrable, limited license to extract information from, use, reproduce, distribute, and modify data\" ... \"Data and/or software may be used for the creation of derivative works; however data and/or software in its entirety may not be resold, distributed or displayed for commercial purposes or otherwise.\" ... \"MNDNR must be acknowledged as having contributed to any derivative work.\" ... \"should not be used for navigational purposes\" ... \"This license does not give the right to use the MNDNR name, marks, or any of its logos\".",
+  "used_for": "Legal boundary (layer state), managed land (layer park_land) and entrance points (layer entrances) of state parks, state recreation areas and state waysides"
+ },
+ {
+  "key": "dnr_sna",
+  "title": "Scientific and Natural Area Units",
+  "publisher": "Minnesota Department of Natural Resources",
+  "page_url": "https://gis.data.mn.gov/documents/efb2f468b7dc440f8f60143456b978d2/about",
+  "download_url": "https://operations.gis.data.mn.gov/api/publicdownload/download/650/bdry_scientific_and_nat_areas.gpkg",
+  "date": "2026-12-26 (last change in the catalogue)",
+  "retrieved": "2026-12-27",
+  "terms": "\"Use of the data are constrained only by the DNR GIS Data License Agreement. See the Distribution Liability section below for a link.\" Minnesota Department of Natural Resources General Data and Software License Agreement (https://www.dnr.state.mn.us/sitetools/data_software_license.html): \"MNDNR grants to you a personal, non-exclusive, non-transferrable, limited license to extract information from, use, reproduce, distribute, and modify data\" ... \"Data and/or software may be used for the creation of derivative works; however data and/or software in its entirety may not be resold, distributed or displayed for commercial purposes or otherwise.\" ... \"MNDNR must be acknowledged as having contributed to any derivative work.\" ... \"should not be used for navigational purposes\" ... \"This license does not give the right to use the MNDNR name, marks, or any of its logos\".",
+  "used_for": "Shapes of the scientific and natural areas and their parking places with directions"
+ },
+ {
+  "key": "dnr_wma",
+  "title": "Publicly Accessible State Wildlife Management Areas",
+  "publisher": "Minnesota Department of Natural Resources",
+  "page_url": "https://gis.data.mn.gov/documents/275daac450844f55bbd2efbc6a51584e/about",
+  "download_url": "https://operations.gis.data.mn.gov/api/publicdownload/download/627/bdry_dnr_wildlife_mgmt_areas_pub.gpkg",
+  "date": "2026-12-23 (content date in the metadata)",
+  "retrieved": "2026-12-27",
+  "terms": "\"These boundaries are for general reference. While they can be used in a GPS, they are not accurate enough to legally locate boundary lines. Avoid tresspass onto private lands by observing posted boundary signs, or contacting the local Area Wildlife office for detailed information. Use of the data are constrained only by the DNR GIS Data License Agreement. See the Distribution Liability section below for a link.\" Minnesota Department of Natural Resources General Data and Software License Agreement (https://www.dnr.state.mn.us/sitetools/data_software_license.html): \"MNDNR grants to you a personal, non-exclusive, non-transferrable, limited license to extract information from, use, reproduce, distribute, and modify data\" ... \"Data and/or software may be used for the creation of derivative works; however data and/or software in its entirety may not be resold, distributed or displayed for commercial purposes or otherwise.\" ... \"MNDNR must be acknowledged as having contributed to any derivative work.\" ... \"should not be used for navigational purposes\" ... \"This license does not give the right to use the MNDNR name, marks, or any of its logos\".",
+  "used_for": "Shapes and facts of the wildlife management areas"
+ },
+ {
+  "key": "dnr_wma_facilities",
+  "title": "State Wildlife Management Area Public Facilities",
+  "publisher": "Minnesota Department of Natural Resources",
+  "page_url": "https://gis.data.mn.gov/documents/b7eb58a4729348e4a30ce7e53fb9a870/about",
+  "download_url": "https://operations.gis.data.mn.gov/api/publicdownload/download/815/struc_dnr_wld_mgmt_areas_pub.gpkg",
+  "date": "2026-09-16 (last change in the catalogue)",
+  "retrieved": "2026-12-27",
+  "terms": "\"No special restrictions beyond those described in the Minnesota Department of Natural Resources General Geographic Data License Agreement\" Minnesota Department of Natural Resources General Data and Software License Agreement (https://www.dnr.state.mn.us/sitetools/data_software_license.html): \"MNDNR grants to you a personal, non-exclusive, non-transferrable, limited license to extract information from, use, reproduce, distribute, and modify data\" ... \"Data and/or software may be used for the creation of derivative works; however data and/or software in its entirety may not be resold, distributed or displayed for commercial purposes or otherwise.\" ... \"MNDNR must be acknowledged as having contributed to any derivative work.\" ... \"should not be used for navigational purposes\" ... \"This license does not give the right to use the MNDNR name, marks, or any of its logos\".",
+  "used_for": "Parking lots, boat accesses, trails, sanctuaries and refuges of the wildlife management areas (layers parking and closed_parts)"
+ },
+ {
+  "key": "dnr_ama",
+  "title": "State Aquatic Management Area (AMA) Aquisitions",
+  "publisher": "Minnesota Department of Natural Resources",
+  "page_url": "https://gis.data.mn.gov/documents/5e8a2e67f2954268ac8f88cefb09f0df/about",
+  "download_url": "https://operations.gis.data.mn.gov/api/publicdownload/download/802/plan_mndnr_fisheries_acquisition.gpkg",
+  "date": "2026-12-25 (content date in the metadata)",
+  "retrieved": "2026-12-27",
+  "terms": "\"Parcel delineations are generally representative of acquired lands, but they are not of survey-grade accuracy. Do not use for boundary disputes or legal applications. Use of the data are constrained only by the DNR GIS Data License Agreement. See the Distribution Liability section below for a link.\" Minnesota Department of Natural Resources General Data and Software License Agreement (https://www.dnr.state.mn.us/sitetools/data_software_license.html): \"MNDNR grants to you a personal, non-exclusive, non-transferrable, limited license to extract information from, use, reproduce, distribute, and modify data\" ... \"Data and/or software may be used for the creation of derivative works; however data and/or software in its entirety may not be resold, distributed or displayed for commercial purposes or otherwise.\" ... \"MNDNR must be acknowledged as having contributed to any derivative work.\" ... \"should not be used for navigational purposes\" ... \"This license does not give the right to use the MNDNR name, marks, or any of its logos\".",
+  "used_for": "Shapes and permitted uses of the aquatic management areas"
+ },
+ {
+  "key": "dnr_forests",
+  "title": "State Forest Statutory Boundaries and Management Units",
+  "publisher": "Minnesota Department of Natural Resources",
+  "page_url": "https://gis.data.mn.gov/documents/0de0c5d7b48e4084932eaa662dd2c6f2/about",
+  "download_url": "https://operations.gis.data.mn.gov/api/publicdownload/download/653/bdry_state_forest.zip",
+  "date": "2026-12-18 (content date in the metadata)",
+  "retrieved": "2026-12-27",
+  "terms": "\"Use of the data are constrained only by the DNR GIS Data License Agreement. See the Distribution Liability section below for a link.\" Minnesota Department of Natural Resources General Data and Software License Agreement (https://www.dnr.state.mn.us/sitetools/data_software_license.html): \"MNDNR grants to you a personal, non-exclusive, non-transferrable, limited license to extract information from, use, reproduce, distribute, and modify data\" ... \"Data and/or software may be used for the creation of derivative works; however data and/or software in its entirety may not be resold, distributed or displayed for commercial purposes or otherwise.\" ... \"MNDNR must be acknowledged as having contributed to any derivative work.\" ... \"should not be used for navigational purposes\" ... \"This license does not give the right to use the MNDNR name, marks, or any of its logos\".",
+  "used_for": "Legal boundary (layer forests) and managed land (layer forest_land) of the state forests"
+ },
+ {
+  "key": "dnr_managed",
+  "title": "State Administered Lands - DNR Management Units, Minnesota",
+  "publisher": "Minnesota Department of Natural Resources",
+  "page_url": "https://gis.data.mn.gov/documents/a1f0f05706f34506879494c218216d16/about",
+  "download_url": "https://operations.gis.data.mn.gov/api/publicdownload/download/622/bdry_dnr_managed_areas.gpkg",
+  "date": "2026-12-25 (content date in the metadata)",
+  "retrieved": "2026-12-27",
+  "terms": "\"Delineations are generally representative of managed lands, but they are of varying accuracies. Do not use for boundary disputes or legal applications.\" Minnesota Department of Natural Resources General Data and Software License Agreement (https://www.dnr.state.mn.us/sitetools/data_software_license.html): \"MNDNR grants to you a personal, non-exclusive, non-transferrable, limited license to extract information from, use, reproduce, distribute, and modify data\" ... \"Data and/or software may be used for the creation of derivative works; however data and/or software in its entirety may not be resold, distributed or displayed for commercial purposes or otherwise.\" ... \"MNDNR must be acknowledged as having contributed to any derivative work.\" ... \"should not be used for navigational purposes\" ... \"This license does not give the right to use the MNDNR name, marks, or any of its logos\".",
+  "used_for": "Parts of natural areas without public access (layer closed_parts), and a comparison of all layers"
+ },
+ {
+  "key": "dnr_park_hunting",
+  "title": "State Parks and State Recreation Areas Lands Open To Public Hunting",
+  "publisher": "Minnesota Department of Natural Resources",
+  "page_url": "https://gis.data.mn.gov/documents/003d90ad2eff4935a6ae7b6e47be0812/about",
+  "download_url": "https://operations.gis.data.mn.gov/api/publicdownload/download/1481/bdry_dnr_leg_hunting_prk_pub.gpkg",
+  "date": "2026-09-11 (content date in the metadata)",
+  "retrieved": "2026-12-27",
+  "terms": "\"Not to be used for navigation and is a reference layer only\" Minnesota Department of Natural Resources General Data and Software License Agreement (https://www.dnr.state.mn.us/sitetools/data_software_license.html): \"MNDNR grants to you a personal, non-exclusive, non-transferrable, limited license to extract information from, use, reproduce, distribute, and modify data\" ... \"Data and/or software may be used for the creation of derivative works; however data and/or software in its entirety may not be resold, distributed or displayed for commercial purposes or otherwise.\" ... \"MNDNR must be acknowledged as having contributed to any derivative work.\" ... \"should not be used for navigational purposes\" ... \"This license does not give the right to use the MNDNR name, marks, or any of its logos\".",
+  "used_for": "Check of the parts of state parks that are open to public hunting"
+ },
+ {
+  "key": "dnr_land_records",
+  "title": "State Surface Interests Administered by MNDNR",
+  "publisher": "Minnesota Department of Natural Resources",
+  "page_url": "https://gis.data.mn.gov/documents/d06cdf7fdd5d40288ea1a4002e56cb52/about",
+  "download_url": "https://operations.gis.data.mn.gov/api/publicdownload/download/860/plan_stateland_dnr.zip",
+  "date": "2026-11-14 (last change in the catalogue)",
+  "retrieved": "2026-12-27",
+  "terms": "\"Internal DNR use is unrestricted. External use is constrained by the standard, general DNR GIS Data License Agreement.\" Minnesota Department of Natural Resources General Data and Software License Agreement (https://www.dnr.state.mn.us/sitetools/data_software_license.html): \"MNDNR grants to you a personal, non-exclusive, non-transferrable, limited license to extract information from, use, reproduce, distribute, and modify data\" ... \"Data and/or software may be used for the creation of derivative works; however data and/or software in its entirety may not be resold, distributed or displayed for commercial purposes or otherwise.\" ... \"MNDNR must be acknowledged as having contributed to any derivative work.\" ... \"should not be used for navigational purposes\" ... \"This license does not give the right to use the MNDNR name, marks, or any of its logos\".",
+  "used_for": "Only the project numbers were read, to compare how many areas exist"
+ },
+ {
+  "key": "dnr_records",
+  "title": "Recreation Compass: records of single places and lists of all places",
+  "publisher": "Minnesota Department of Natural Resources",
+  "page_url": "https://www.dnr.state.mn.us/maps/compass/index.html",
+  "download_url": "https://maps.dnr.state.mn.us/cgi-bin/compass/feature_detail.cgi?id=<id> and https://maps.dnr.state.mn.us/cgi-bin/compass/feature_list.cgi?type=<ama|sft|sna|wma>",
+  "date": "2026-12-27 (live service)",
+  "retrieved": "2026-12-27",
+  "terms": "DNR website terms (https://www.dnr.state.mn.us/aboutdnr/disclaimers_and_policies.html): \"Individuals are granted permission to view or print information from this site for personal use and under fair use rights. For commercial uses, including print publications, publication on other websites or in other formats or media, permission is required.\"",
+  "used_for": "Facts, phone numbers, directions, notices and rules of every place, in own short words"
+ },
+ {
+  "key": "dnr_pages",
+  "title": "Pages about state park fees and rules, hunts in state parks, state waysides, rules and closed parts of natural areas, rules of wildlife management areas, aquatic management areas and state forests",
+  "publisher": "Minnesota Department of Natural Resources",
+  "page_url": "https://www.dnr.state.mn.us/state-parks/fees.html",
+  "other_pages": [
+   "https://www.dnr.state.mn.us/state-parks/hunting.html",
+   "https://www.dnr.state.mn.us/state-parks/rules.html",
+   "https://www.dnr.state.mn.us/state-parks/permit.html",
+   "https://www.dnr.state.mn.us/state-parks/waysides/index.html",
+   "https://www.dnr.state.mn.us/snas/rules.html",
+   "https://www.dnr.state.mn.us/snas/sanctuaries.html",
+   "https://www.dnr.state.mn.us/wmas/index.html",
+   "https://www.dnr.state.mn.us/wmas/wma-rules.html",
+   "https://www.dnr.state.mn.us/wmas/wma-activities.html",
+   "https://www.dnr.state.mn.us/amas/index.html",
+   "https://www.dnr.state.mn.us/amas/faq.html",
+   "https://www.dnr.state.mn.us/state-forests/rules.html",
+   "https://www.dnr.state.mn.us/state-forests/dispersed-camping.html",
+   "https://www.dnr.state.mn.us/forestry/index.html",
+   "https://www.dnr.state.mn.us/parks-trails/index.html"
+  ],
+  "download_url": "",
+  "date": "2026-12-27 (read)",
+  "retrieved": "2026-12-27",
+  "terms": "DNR website terms, as above",
+  "used_for": "Vehicle permit fee, hours, general rules on dogs, camping and hunting, official numbers of places"
+ },
+ {
+  "key": "mngeo_counties",
+  "title": "Minnesota Counties",
+  "publisher": "Minnesota Geospatial Information Office (MnGeo)",
+  "page_url": "https://gis.data.mn.gov/documents/63d288e50e8f4ab5ad4cc5a752b690b4/about",
+  "download_url": "https://operations.gis.data.mn.gov/api/publicdownload/download/434/bdry_counties_minnesota.gpkg",
+  "date": "2025-05-21 (content date in the metadata)",
+  "retrieved": "2026-12-27",
+  "terms": "\"This dataset is best suited for general reference only. It is not suitable for precise land measurements or ground surveys.\"",
+  "used_for": "County names of all places"
+ },
+ {
+  "key": "mndot_cities",
+  "title": "City Boundaries in Minnesota",
+  "publisher": "Minnesota Department of Transportation",
+  "page_url": "https://gis.data.mn.gov/documents/ac3bb27d04fb45bfaecf62ee36614c4d/about",
+  "download_url": "https://webgis.dot.state.mn.us/65agsf1/rest/services/sdw_govnt/CITIES/FeatureServer",
+  "date": "2026-07-07 (last change in the catalogue)",
+  "retrieved": "2026-12-27",
+  "terms": "\"This dataset is best suited for general reference only. It is not suitable for precise land measurements or ground surveys. Redistribution conditions: In obtaining this data from MnDOT and MnGeo, it is understood that you and/or your organization have the right to use it for any purpose. If you modify it, you are encouraged to apply responsible best practices by documenting those changes in a metadata record. If you transmit or provide the data to another user, it is your responsibility to provide appropriate content, limitation, warranty and liability information as you see fit.\"",
+  "used_for": "City that contains a place or is nearest to it"
+ }
+]

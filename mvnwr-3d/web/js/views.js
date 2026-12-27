@@ -6,6 +6,7 @@ import { metres } from './geo.js';
 import { setLevel } from './sheet.js';
 import { photosPart } from './photos.js';
 import { myNotes, myRoutes, noteRow, routeRow, whenMineChanges } from './mine.js';
+import { lands, landsReady, landGroups, landEntries, closeness, sortFromHere, CREDITS, STATE } from './lands.js';
 
 export const KIND = {
   visitor_center: 'Visitor center', trailhead: 'Parking and trailhead', entrance: 'Trail entrance, no parking', boat_launch: 'Boat launch', overlook: 'Overlook', fishing: 'Fishing spot',
@@ -38,13 +39,19 @@ export function makeViews(app) {
   const spotRow = (p, here, why) => row({ path: ICON[p.kind], tone: TONE[p.kind], name: p.name, detail: KIND[p.kind] + inUnit(p, here), why, go: () => app.openPlace(p.id) });
   const valleyRow = () => row({ path: 'M3 18.5c4 0 3.5-5 7.5-5s3.5-6 10.5-6.5M3 7.5h4M17 18.5h4', name: 'The whole valley', detail: 'from Fort Snelling to Henderson', go: () => app.lookAtValley() });
 
+  const stateRow = () => row({ path: 'M5 5h5.5V3.5L12 5l3 .5 4.5.5L15 10v4l3 3.5V20H6v-6.5L5 11z', name: 'All of Minnesota', detail: 'from above', go: () => app.lookAtState() });
+
   const GROUPS = [
-    ['Refuge units', () => [valleyRow(), el('li', { class: 'meta' }, 'The refuge has 13 separate areas, which are called units'), ...data.units.map(u => unitRow(u))]],
+    ['Refuge units', () => [valleyRow(), app.whole ? stateRow() : null, el('li', { class: 'meta' }, 'The refuge has 13 separate areas, which are called units'), ...data.units.map(u => unitRow(u))].filter(Boolean)],
     ['Trails', () => [...data.trails].sort((a, b) => a.name.localeCompare(b.name)).map(t => trailRow(t))],
     ['Visitor centers and parking', () => data.places.filter(p => p.kind === 'visitor_center' || p.kind === 'trailhead').map(p => spotRow(p))],
     ['Boat launches', () => data.places.filter(p => p.kind === 'boat_launch').map(p => spotRow(p))],
     ['Sights', () => data.places.filter(p => !['visitor_center', 'trailhead', 'entrance', 'boat_launch', 'restroom', 'kiosk'].includes(p.kind)).map(p => spotRow(p))],
   ];
+  if (app.whole) {
+    for (const g of GROUPS.slice(1)) g[0] = 'Refuge: ' + g[0].charAt(0).toLowerCase() + g[0].slice(1);
+    GROUPS.splice(1, 0, ...landGroups(row));
+  }
   let group = 0;
 
   // ---------- search ----------
@@ -72,10 +79,11 @@ export function makeViews(app) {
     for (const t of data.towns) other(t.name, 'town', ICON.town, 'old', t.at, 12.6, () => ({ city: 'City', township: 'Township' }[t.kind] || 'Community'));
     for (const n of data.names) {
       const { kind, n: name, k } = n.properties, at = n.geometry.coordinates;
-      if (kind === 'park') other(name, AREA[k] + ({ wma: ' WMA', sna: ' SNA' }[k] || ''), ICON.park, '', at, 13, () => AREA[k] + ', near ' + near(at));
-      if (kind === 'water') other(name, 'water', ICON.water, 'water', at, 13.4, () => (/Marsh|Slough|Swamp/.test(name) ? 'Marsh' : /Lake/.test(name) ? 'Lake' : /Pond/.test(name) ? 'Pond' : 'Water') + ', near ' + near(at));
+      if (kind === 'park' && !(app.whole && k !== 'tribal')) other(name, AREA[k] + ({ wma: ' WMA', sna: ' SNA' }[k] || ''), ICON.park, '', at, 13, () => AREA[k] + ', near ' + near(at));
+      if (kind === 'water') other(name, 'water' + (name === 'Bde Maka Ska' ? ' lake calhoun' : ''), ICON.water, 'water', at, 13.4, () => (/Marsh|Slough|Swamp/.test(name) ? 'Marsh' : /Lake/.test(name) ? 'Lake' : /Pond/.test(name) ? 'Pond' : 'Water') + ', near ' + near(at));
     }
     for (const s of data.streams) other(s.name, 'stream creek river', ICON.water, 'water', s.at, 13, () => 'Stream, near ' + near(s.at), true);
+    if (app.whole) list.push(...landEntries(row));
     for (const n of myNotes()) list.push({ name: n.name || 'Note', kind: 'my note', says: [n.text], go: () => noteRow(n, row) });
     for (const r of myRoutes()) list.push({ name: r.name, kind: 'my route', go: () => routeRow(r, row) });
     return list;
@@ -84,20 +92,22 @@ export function makeViews(app) {
   whenMineChanges(() => { search = null; });
   const MOST = 80;
   function find(words) {
-    search = search || makeSearch(entries());
+    search = search || makeSearch(entries(), closeness);
     const hits = search(words), rows = hits.slice(0, MOST).map(make => make());
+    if (hits.instead) rows.unshift(el('li', { class: 'meta' }, 'Nothing has this name. These are the results for ' + hits.instead));
     if (hits.length > MOST) rows.push(el('li', { class: 'meta' }, 'There are ' + (hits.length - MOST) + ' more. Type more letters to find the right one'));
     return rows;
   }
 
   function placesPage({ search = false } = {}) {
+    if (app.whole) sortFromHere();
     let input, kinds, fill;
     let words = '';
     return {
       key: 'places', title: 'Places', level: search ? 'full' : 'half',
       top() {
         kinds = el('div', { class: 'kinds', role: 'group', 'aria-label': 'Kinds of places' }, GROUPS.map(([name], i) =>
-          el('button', { type: 'button', 'aria-pressed': String(i === group), onclick: () => { group = i; input.value = words = ''; fill(); } }, name)));
+          el('button', { type: 'button', 'aria-pressed': String(i === group), onclick: () => { group = i; input.value = words = ''; if (app.whole) sortFromHere(); fill(); } }, name)));
         input = el('input', { type: 'search', id: 'find', placeholder: 'Place, trail, lake, animal or activity', 'aria-label': 'Search', autocomplete: 'off', enterkeyhint: 'search', value: words,
           oninput: () => { words = input.value; fill(); }, onclick: () => setLevel('full') });        // the keyboard takes the lower half of the screen
         input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); });             // and goes away again
@@ -107,12 +117,18 @@ export function makeViews(app) {
         const list = el('ul', { class: 'rows' });
         fill = () => {
           const rows = words.trim() ? find(words) : GROUPS[group][1]();
+          if (!rows) {                                                              // the list of all Minnesota is read when it is needed for the first time
+            list.replaceChildren(el('li', { class: 'meta' }, 'Reading the list'));
+            lands().then(() => { search = null; if (list.isConnected) fill(); }, () => list.replaceChildren(el('li', { class: 'meta' }, 'The list did not load')));
+            return;
+          }
           list.replaceChildren(...(rows.length ? rows : [el('li', { class: 'meta' }, 'Nothing found. Try one word, such as a town, a lake, an animal or an activity like skiing')]));
           if (list.parentElement) list.parentElement.scrollTop = 0;
           kinds.hidden = Boolean(words.trim());
           [...kinds.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === group)));
         };
         fill();
+        if (app.whole && !landsReady()) lands().then(() => { search = null; if (list.isConnected && words.trim()) fill(); }, () => {});
         requestAnimationFrame(() => { const b = kinds.children[group]; kinds.scrollLeft = b.offsetLeft - kinds.offsetLeft - (kinds.clientWidth - b.offsetWidth) / 2; });      // the chosen kind is in view
         return list;
       },
@@ -315,7 +331,8 @@ export function makeViews(app) {
           el('h3', {}, 'Colors'), looks, el('h3', {}, 'On the map'),
           flip('units', 'Refuge land', 'all 13 units'), flip('approved', 'Approved boundary', 'land the refuge is allowed to buy from willing owners; most of it is private'),
           flip('hunting', 'Hunting areas', el('span', { class: 'legend' }, [['--hunt-open', 'open to the public'], ['--hunt-special', 'special hunts only']].map(([color, name]) => el('span', {}, el('i', { style: 'background:var(' + color + ')' }), name)))),
-          flip('trails', 'Trails'), flip('places', 'Parking, visitor centers and sights'), flip('parks', 'State and regional parks'), flip('roads', 'Roads and railroads'), flip('buildings', 'Buildings', 'on the drawn map, at their real height'), flip('names', 'Names of towns, lakes and streams'),
+          flip('trails', 'Trails'), flip('places', 'Parking, visitor centers and sights'), ...(app.whole ? [flip('parks', 'Parks', 'national, state, regional, county and city parks'), flip('wild', 'Wildlife lands and natural areas'), flip('forests', 'State and national forests'), flip('play', 'Playgrounds'),
+            flip('owners', 'Owners of land', el('span', { class: 'legend' }, 'seven counties of the Twin Cities, from tax records; the names appear when you are close', [['--own-public', 'public'], ['--own-firm', 'companies and organizations']].map(([color, name]) => el('span', {}, el('i', { style: 'background:var(' + color + ')' }), name))))] : [flip('parks', 'State and regional parks')]), flip('roads', 'Roads and railroads'), flip('buildings', 'Buildings', 'on the drawn map, at their real height'), flip('names', 'Names of towns, lakes and streams'),
           el('h3', {}, 'Height of the hills'), range, say,
           el('h3', {}, 'About'), el('ul', { class: 'rows' }, row({ path: ABOUT, name: 'About the refuge and this map', detail: 'rules, sources, and what to check before you go', go: () => app.openAbout() })));
       },
@@ -344,7 +361,9 @@ export function makeViews(app) {
           el('p', {}, 'The length of a route comes from the satellites. Under dense trees, beside steep slopes and between high buildings it can be a few percent too long or too short.')]
           : [el('p', {}, 'They stay in this browser and are not sent anywhere. Notes and routes are lost when the data of this page is deleted, so save them as a file from time to time: My map, at the bottom of the page.')])),
         section('About this map', ...data.about.slice(1).map(t => el('p', {}, t))),
+        app.whole ? section('All of Minnesota', ...STATE.map(t => el('p', {}, t))) : null,
         section('Where the information comes from', lines(data.credits)),
+        app.whole ? section('Outside of the refuge map, and for all parks, playgrounds and owners', lines(CREDITS)) : null,
         sources(r.src)),
     };
   }

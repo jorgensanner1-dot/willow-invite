@@ -331,6 +331,7 @@ async function takeLeft() {
 }
 
 async function takeRoute(r) {
+  await app.ready();                                                                // the names of all cities
   const at = r.points[0], hour = new Date(r.begin).getHours(), when = hour < 5 ? 'Night' : hour < 11 ? 'Morning' : hour < 14 ? 'Midday' : hour < 18 ? 'Afternoon' : 'Evening';
   const kept = await addRoute({ id: r.id, name: when + ' ' + kindName(r.kind).toLowerCase() + (nameOf(at) ? ', ' + nameOf(at) : ''), kind: r.kind, text: '', begin: r.begin, end: r.finished || r.points[r.points.length - 1][3], metres: r.metres, moving: r.moving, elapsed: r.elapsed }, r.points);
   if (kept) tell('route=forget&id=' + r.id);

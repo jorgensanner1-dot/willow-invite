@@ -1,0 +1,1002 @@
+[
+ {
+  "key": "osm",
+  "title": "OpenStreetMap, extract for Minnesota",
+  "publisher": "OpenStreetMap contributors; extract made with \"OSM by the Slice\" of OpenStreetMap US",
+  "url": "https://slice.openstreetmap.us/",
+  "download": "https://slice.openstreetmap.us/files/5337584d-5612-4773-b697-d5c836984326.osm.pbf (made for this request, will expire)",
+  "date": "2026-12-27 15:47 UTC",
+  "terms": "\"OpenStreetMap is open data, licensed under the Open Data Commons Open Database License (ODbL) by the OpenStreetMap Foundation (OSMF). ... You are free to copy, distribute, transmit and adapt our data, as long as you credit OpenStreetMap and its contributors. If you alter or build upon our data, you may distribute the result only under the same license.\" Credit: © OpenStreetMap contributors",
+  "used_for": "all playgrounds, their tags, and most park and school names"
+ },
+ {
+  "key": "mde",
+  "title": "School Program Locations, Minnesota, SY2025-26",
+  "publisher": "Minnesota Department of Education, through the Minnesota Geospatial Information Office",
+  "url": "https://gis.data.mn.gov/datasets/ce1a06d6b8384408bdc7687b6f0f86e9",
+  "download": "https://operations.gis.data.mn.gov/api/publicdownload/download/1148/struc_school_program_locs.gpkg",
+  "date": "2025-11-17",
+  "terms": "\"In obtaining this data from MDE and MnGeo, it is understood that you and/or your organization have the right to use it for any purpose. If you modify it, you are encouraged to apply responsible best practices by documenting those changes in a metadata record.\"",
+  "used_for": "names of schools and school districts where OpenStreetMap has none"
+ },
+ {
+  "key": "metc",
+  "title": "Metropolitan Collaborative Parks",
+  "publisher": "Metropolitan Council with the seven metropolitan counties",
+  "url": "https://gis.data.mn.gov/datasets/e83be8c028354d95a83b55a45f3cdc8f",
+  "download": "https://arcgis.metc.state.mn.us/data1/rest/services/boundary/Other_Boundary_Public/FeatureServer/0",
+  "date": "2026-07-24 (many entries of 2020)",
+  "terms": "\"This dataset is public domain under the Minnesota Government Data Practices Act (Minnesota Statutes Chapter 13).\"",
+  "used_for": "park names, managers and park hours in the seven metropolitan counties"
+ },
+ {
+  "key": "padus",
+  "title": "PAD-US Public Access (Protected Areas Database of the United States)",
+  "publisher": "United States Geological Survey, Gap Analysis Project",
+  "url": "https://www.arcgis.com/home/item.html?id=c91a5655a1be428daeb778888e60db24",
+  "download": "https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/PADUS_Public_Access/FeatureServer/0",
+  "date": "2026-07-30",
+  "terms": "\"Although these data have been processed successfully on a computer system at the U.S. Geological Survey (USGS), no warranty expressed or implied is made regarding the display or utility of the data for other purposes, nor on all computer systems, nor shall the act of distribution constitute any such warranty.\"",
+  "used_for": "names of 103 parks that no other source named"
+ },
+ {
+  "key": "census",
+  "title": "TIGER/Line 2025 county subdivisions and places of Minnesota; Cartographic Boundary counties 2025",
+  "publisher": "United States Census Bureau",
+  "url": "https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html",
+  "download": "https://www2.census.gov/geo/tiger/TIGER2025/PLACE/tl_2025_27_place.zip ; https://www2.census.gov/geo/tiger/TIGER2025/COUSUB/tl_2025_27_cousub.zip",
+  "date": "2025-09-22",
+  "terms": "\"The TIGER/Line Shapefile products are not copyrighted however TIGER/Line and Census TIGER are registered trademarks of the U.S. Census Bureau. These products are free to use in a product or publication, however acknowledgement must be given to the U.S. Census Bureau as the source.\"",
+  "used_for": "state outline, county and city of each point"
+ },
+ {
+  "key": "trpd-map",
+  "title": "Summer map of the parks (play areas, nature exploration areas, map symbols)",
+  "publisher": "Three Rivers Park District",
+  "url": "https://www.threeriversparks.org/activity/play-areas",
+  "download": "https://services.arcgis.com/nD1JmvAORRtTorXS/arcgis/rest/services/Summer_Icons_20260507/FeatureServer/3 ; https://services.arcgis.com/nD1JmvAORRtTorXS/ArcGIS/rest/services/Summer_Basemap_Legend_20260507/FeatureServer",
+  "date": "2026-05-07",
+  "terms": "No licence is stated; the service names \"Three Rivers Parks\" as its author.",
+  "used_for": "positions of this district's playgrounds and the count check"
+ },
+ {
+  "key": "mngeo-photos",
+  "title": "Aerial photos of Minnesota (seven counties 2025, Dakota County 2026, statewide 2025, Le Sueur County 2021)",
+  "publisher": "Minnesota Geospatial Information Office",
+  "url": "https://imageserver.gisdata.mn.gov/",
+  "download": "https://imageserver.gisdata.mn.gov/cgi-bin/wms",
+  "date": "2021 to 2026",
+  "terms": "No terms are given in the service description.",
+  "used_for": "checking positions by eye; nothing copied from them"
+ },
+ {
+  "key": "plan-fridley",
+  "title": "Commons Park schematic design plan",
+  "publisher": "City of Fridley",
+  "url": "https://www.fridleymn.gov/files/assets/city/v/1/parks-amp-recreation/documents/park-plans/commons-park-schematic-design-plan-2024.pdf",
+  "download": "https://www.fridleymn.gov/files/assets/city/v/1/parks-amp-recreation/documents/park-plans/commons-park-schematic-design-plan-2024.pdf",
+  "date": "2024-09",
+  "terms": "No licence is stated; used only to read a position.",
+  "used_for": "position of one playground"
+ },
+ {
+  "key": "plan-bloomington",
+  "title": "Bryant Park master plan",
+  "publisher": "City of Bloomington",
+  "url": "https://letstalk.bloomingtonmn.gov/bryantpark",
+  "download": "https://letstalk.bloomingtonmn.gov/bryantpark",
+  "date": "2023-09",
+  "terms": "No licence is stated; used only to read a position.",
+  "used_for": "position of one playground"
+ },
+ {
+  "key": "plan-applevalley",
+  "title": "Parks Amenity Plan, pages 66 and 67 (Redwood Park)",
+  "publisher": "City of Apple Valley",
+  "url": "https://www.applevalleymn.gov/DocumentCenter/View/18638",
+  "download": "https://www.applevalleymn.gov/DocumentCenter/View/18638",
+  "date": "2024-12-26",
+  "terms": "No licence is stated; used only to read a position.",
+  "used_for": "position of one playground"
+ },
+ {
+  "key": "map-zoo",
+  "title": "Zoo map 2026",
+  "publisher": "Minnesota Zoo",
+  "url": "https://mnzoo.org/wp-content/uploads/2026/08/2026MNZOOMap4.jpg",
+  "download": "https://mnzoo.org/wp-content/uploads/2026/08/2026MNZOOMap4.jpg",
+  "date": "2026-08",
+  "terms": "No licence is stated; used only to read a position.",
+  "used_for": "position of one playground"
+ },
+ {
+  "key": "map-ney",
+  "title": "Summer trail map",
+  "publisher": "Ney Nature Center",
+  "url": "https://neycenter.org/visit-us/trail-map/",
+  "download": "https://neycenter.org/visit-us/trail-map/",
+  "date": "2017-11",
+  "terms": "No licence is stated; used only to read a position.",
+  "used_for": "position of one playground"
+ },
+ {
+  "key": "map-hartley",
+  "title": "Hartley Park wayfinding map",
+  "publisher": "City of Duluth and Hartley Nature Center",
+  "url": "https://hartleynature.org/wp-content/uploads/2022/06/Hartley-Park-Wayfinding-Map-Small.jpg",
+  "download": "https://hartleynature.org/wp-content/uploads/2022/06/Hartley-Park-Wayfinding-Map-Small.jpg",
+  "date": "2022-06",
+  "terms": "No licence is stated; used only to read a position.",
+  "used_for": "position of one playground"
+ },
+ {
+  "key": "count-mprb",
+  "title": "Superintendent's Annual Report 2025 (\"121 play areas\")",
+  "publisher": "Minneapolis Park and Recreation Board",
+  "url": "https://www.minneapolisparks.org/wp-content/uploads/2026/06/MPRB-2025-Annual-Report.pdf",
+  "download": "https://www.minneapolisparks.org/wp-content/uploads/2026/06/MPRB-2025-Annual-Report.pdf",
+  "date": "2026-06",
+  "terms": "No licence is stated; only counts and names were compared.",
+  "used_for": "completeness check"
+ },
+ {
+  "key": "count-stpaul",
+  "title": "Quick Facts about Saint Paul Parks and Recreation (\"Playgrounds 77\")",
+  "publisher": "City of Saint Paul",
+  "url": "https://www.stpaul.gov/DocumentCenter/View/77965.pdf",
+  "download": "https://www.stpaul.gov/DocumentCenter/View/77965.pdf",
+  "date": "no date given",
+  "terms": "No licence is stated; only counts and names were compared.",
+  "used_for": "completeness check"
+ },
+ {
+  "key": "count-trpd",
+  "title": "Three Rivers Activity Status (14 play areas)",
+  "publisher": "Three Rivers Park District",
+  "url": "https://www.threeriversparks.org/page/three-rivers-activity-status",
+  "download": "https://www.threeriversparks.org/page/three-rivers-activity-status",
+  "date": "2026-12-27",
+  "terms": "No licence is stated; only counts and names were compared.",
+  "used_for": "completeness check"
+ },
+ {
+  "key": "count-eagan",
+  "title": "Parks Listing",
+  "publisher": "City of Eagan",
+  "url": "https://cityofeagan.com/parkslist",
+  "download": "https://cityofeagan.com/parkslist",
+  "date": "2026-12-27",
+  "terms": "No licence is stated; only counts and names were compared.",
+  "used_for": "completeness check"
+ },
+ {
+  "key": "count-roseville",
+  "title": "Parks and Facilities Listing",
+  "publisher": "City of Roseville",
+  "url": "https://www.cityofroseville.com/DocumentCenter/View/38037/032025-Amenities-List",
+  "download": "https://www.cityofroseville.com/DocumentCenter/View/38037/032025-Amenities-List",
+  "date": "2025-03",
+  "terms": "No licence is stated; only counts and names were compared.",
+  "used_for": "completeness check"
+ },
+ {
+  "key": "threeriversparks.org",
+  "title": "Official pages: Hyland Play Area (Chutes and Ladders); Elm Creek Play Area; French Regional Park Play Area; Lake Minnetonka Regional Park Play Area; Big Woods Play Area; Hillside Play Area and Mini-Mississippi; Lowry Nature Exploration Area; Richardson Nature Exploration Area; Eastman Nature Exploration Area; Schaper Park Challenge Course and Play Area",
+  "publisher": "Three Rivers Park District",
+  "url": "https://www.threeriversparks.org/location/hyland-play-area",
+  "download": "https://www.threeriversparks.org/location/hyland-play-area ; https://www.threeriversparks.org/location/elm-creek-park-reserve ; https://www.threeriversparks.org/location/french-regional-park ; https://www.threeriversparks.org/location/lake-minnetonka-regional-park ; https://www.threeriversparks.org/location/lake-rebecca-park-reserve ; https://www.threeriversparks.org/MississippiGatewayRegionalPark ; https://www.threeriversparks.org/location/lowry-nature-center ; https://www.threeriversparks.org/location/richardson-nature-center ; https://www.threeriversparks.org/location/eastman-nature-center ; https://www.threeriversparks.org/location/schaper-park",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "minneapolisparks.org",
+  "title": "Official pages: Wabun Universal Access Play Area; William Berry Play Area; Lake Nokomis Playground and Nature Play Area; Water Works Nature Play Lab",
+  "publisher": "Minneapolis Park and Recreation Board",
+  "url": "https://www.minneapolisparks.org/news/2014/07/30/minnehaha_falls_universal_access_play_area_at_wabun_and_historic_play_area_at_north_plateau_to_be_officially_opened/",
+  "download": "https://www.minneapolisparks.org/news/2014/07/30/minnehaha_falls_universal_access_play_area_at_wabun_and_historic_play_area_at_north_plateau_to_be_officially_opened/ ; https://www.minneapolisparks.org/parks-destinations/parks-lakes/lake_harriet_park/ ; https://www.minneapolisparks.org/parks-destinations/parks-lakes/lake_nokomis_park/ ; https://www.minneapolisparks.org/parks-destinations/parks-lakes/water-works-at-mill-ruins-park/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "stpaul.gov",
+  "title": "Official page: Como Park Playground",
+  "publisher": "City of Saint Paul",
+  "url": "https://www.stpaul.gov/departments/parks-and-recreation/como-regional-park",
+  "download": "https://www.stpaul.gov/departments/parks-and-recreation/como-regional-park",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "mnufc.com",
+  "title": "Official page: PK's Place",
+  "publisher": "Minnesota United Football Club",
+  "url": "https://www.mnufc.com/fan-resources/pks-place",
+  "download": "https://www.mnufc.com/fan-resources/pks-place",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "ramseycountymn.gov",
+  "title": "Official pages: Discovery Hollow Nature Play Area; Lake Owasso Nature Playground",
+  "publisher": "Ramsey County",
+  "url": "https://www.ramseycountymn.gov/residents/parks-recreation/tamarack-nature-center/discovery-hollow-nature-play-area",
+  "download": "https://www.ramseycountymn.gov/residents/parks-recreation/tamarack-nature-center/discovery-hollow-nature-play-area ; https://www.ramseycountymn.gov/residents/parks-recreation/parks-trails/find-park/lake-owasso-county-park",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "shoreviewmn.gov",
+  "title": "Official page: Shoreview Commons Destination Playground",
+  "publisher": "City of Shoreview",
+  "url": "https://www.shoreviewmn.gov/Parks-rec/Parks/Parks-directory/Shoreview-Commons-Destination-Playground",
+  "download": "https://www.shoreviewmn.gov/Parks-rec/Parks/Parks-directory/Shoreview-Commons-Destination-Playground",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "cityofroseville.com",
+  "title": "Official page: Roseville Inclusive Playground",
+  "publisher": "City of Roseville",
+  "url": "https://www.cityofroseville.com/203/Central-Park---Victoria-West",
+  "download": "https://www.cityofroseville.com/203/Central-Park---Victoria-West",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "maplewoodmn.gov",
+  "title": "Official page: Maplewood Nature Play Yard",
+  "publisher": "City of Maplewood",
+  "url": "https://maplewoodmn.gov/969/Nature-Play-Area",
+  "download": "https://maplewoodmn.gov/969/Nature-Play-Area",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "maplegrovemn.gov",
+  "title": "Official page: Central Park Playground",
+  "publisher": "City of Maple Grove",
+  "url": "https://www.maplegrovemn.gov/505/Central-Park",
+  "download": "https://www.maplegrovemn.gov/505/Central-Park",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "richfieldmn.gov",
+  "title": "Official pages: Augsburg Adventure Park; Wood Lake Nature Play Area",
+  "publisher": "City of Richfield",
+  "url": "https://www.richfieldmn.gov/Facilities/Facility/Details/Augsburg-Adventure-Park-7",
+  "download": "https://www.richfieldmn.gov/Facilities/Facility/Details/Augsburg-Adventure-Park-7 ; https://www.richfieldmn.gov/590/Wood-Lake-Nature-Center",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "parksandrec.crystalmn.gov",
+  "title": "Official page: Becker Park Inclusive Playground",
+  "publisher": "City of Crystal",
+  "url": "https://parksandrec.crystalmn.gov/recreation/parks_and_trails/becker_park",
+  "download": "https://parksandrec.crystalmn.gov/recreation/parks_and_trails/becker_park",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "stlouisparkmn.gov",
+  "title": "Official page: Westwood Hills Nature Playground",
+  "publisher": "City of St. Louis Park",
+  "url": "https://www.stlouisparkmn.gov/Government/Departments-Divisions/Parks-Recreation/Parks/Westwood-Hills-Nature-Center",
+  "download": "https://www.stlouisparkmn.gov/Government/Departments-Divisions/Parks-Recreation/Parks/Westwood-Hills-Nature-Center",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "edenprairiemn.gov",
+  "title": "Official page: Miller Park Barrier-Free Playground",
+  "publisher": "City of Eden Prairie",
+  "url": "https://www.edenprairiemn.gov/Home/Components/FacilityDirectory/FacilityDirectory/76/1343",
+  "download": "https://www.edenprairiemn.gov/Home/Components/FacilityDirectory/FacilityDirectory/76/1343",
+  "date": "read 2026-12-27 (one or more pages only through a web search index, because the site refuses automated readers)",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "edinamn.gov",
+  "title": "Official page: Rosland Park Inclusive Playground",
+  "publisher": "City of Edina",
+  "url": "https://www.edinamn.gov/Facilities/Facility/Details/Rosland-Park-25",
+  "download": "https://www.edinamn.gov/Facilities/Facility/Details/Rosland-Park-25",
+  "date": "read 2026-12-27 (one or more pages only through a web search index, because the site refuses automated readers)",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "hopkinsmn.com",
+  "title": "Official page: Shady Oak Beach Community Play Area",
+  "publisher": "City of Hopkins, run by the City of Minnetonka",
+  "url": "https://www.hopkinsmn.com/Facilities/Facility/Details/Shady-Oak-Beach-20",
+  "download": "https://www.hopkinsmn.com/Facilities/Facility/Details/Shady-Oak-Beach-20",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "brooklynpark.org",
+  "title": "Official page: Northwoods Park All-Inclusive Playground",
+  "publisher": "City of Brooklyn Park",
+  "url": "https://www.brooklynpark.org/parks/park-amenities/",
+  "download": "https://www.brooklynpark.org/parks/park-amenities/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "bloomingtonmn.gov",
+  "title": "Official pages: Smith Park Challenge Course and Inclusive Playground; Bryant Park Inclusive Playground",
+  "publisher": "City of Bloomington",
+  "url": "https://www.bloomingtonmn.gov/pr/parks/smith-park",
+  "download": "https://www.bloomingtonmn.gov/pr/parks/smith-park ; https://www.bloomingtonmn.gov/pr/parks/bryant-park",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "fws.gov",
+  "title": "Official page: Refuge Nature Play Area at Old Cedar Avenue",
+  "publisher": "United States Fish and Wildlife Service",
+  "url": "https://www.fws.gov/story/minnesota-valley-nwr-nature-play-area",
+  "download": "https://www.fws.gov/story/minnesota-valley-nwr-nature-play-area",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "fridleymn.gov",
+  "title": "Official pages: Commons Park Playground; Springbrook Nature Play Area",
+  "publisher": "City of Fridley",
+  "url": "https://www.fridleymn.gov/Community-Recreation/Parks-Trails/Parks-Directory/Commons-Park",
+  "download": "https://www.fridleymn.gov/Community-Recreation/Parks-Trails/Parks-Directory/Commons-Park ; https://www.fridleymn.gov/Community-Recreation/Parks-Trails/Parks-Directory/Springbrook-Nature-Center",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "anokacountyparks.com",
+  "title": "Official page: Wargo Nature Center Playgrounds",
+  "publisher": "Anoka County",
+  "url": "https://www.anokacountyparks.com/wargo-nature-center",
+  "download": "https://www.anokacountyparks.com/wargo-nature-center",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "stillwatermn.gov",
+  "title": "Official page: Teddy Bear Park",
+  "publisher": "City of Stillwater",
+  "url": "https://www.stillwatermn.gov/Facilities/Facility/Details/Teddy-Bear-Park-4",
+  "download": "https://www.stillwatermn.gov/Facilities/Facility/Details/Teddy-Bear-Park-4",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "woodburymn.gov",
+  "title": "Official page: Madison's Place",
+  "publisher": "City of Woodbury",
+  "url": "https://www.woodburymn.gov/482/Madisons-Place-Playground",
+  "download": "https://www.woodburymn.gov/482/Madisons-Place-Playground",
+  "date": "read 2026-12-27 (one or more pages only through a web search index, because the site refuses automated readers)",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "cottagegrovemn.gov",
+  "title": "Official page: Woodridge Park Inclusive Playground",
+  "publisher": "City of Cottage Grove",
+  "url": "https://www.cottagegrovemn.gov/Facilities/Facility/Details/Woodridge-Park-33",
+  "download": "https://www.cottagegrovemn.gov/Facilities/Facility/Details/Woodridge-Park-33",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "washingtoncountymn.gov",
+  "title": "Official page: Lake Elmo Park Reserve Play Area",
+  "publisher": "Washington County",
+  "url": "https://www.washingtoncountymn.gov/Facilities/Facility/Details/Lake-Elmo-Park-Reserve-15",
+  "download": "https://www.washingtoncountymn.gov/Facilities/Facility/Details/Lake-Elmo-Park-Reserve-15",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "ci.hugo.mn.us",
+  "title": "Official page: Lions Volunteer Park Playground",
+  "publisher": "City of Hugo",
+  "url": "https://www.ci.hugo.mn.us/index.asp?SEC=E1767E9C-2675-4423-8064-B8AEFA8270ED&DE=E53988E4-0D0C-4B9F-8519-002500B2007B",
+  "download": "https://www.ci.hugo.mn.us/index.asp?SEC=E1767E9C-2675-4423-8064-B8AEFA8270ED&DE=E53988E4-0D0C-4B9F-8519-002500B2007B",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "dakotacountymn.gov",
+  "title": "Official page: Fawn Crossing Nature Play Area",
+  "publisher": "Dakota County",
+  "url": "https://dakotacountymn.gov/parks/parks-trails/whitetail-woods/fawn-crossing-nature-plan",
+  "download": "https://dakotacountymn.gov/parks/parks-trails/whitetail-woods/fawn-crossing-nature-plan",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "cityofeagan.com",
+  "title": "Official pages: Destination All-Play; Patrick Eagan Nature Play Area",
+  "publisher": "City of Eagan",
+  "url": "https://cityofeagan.com/destination-all-play",
+  "download": "https://cityofeagan.com/destination-all-play ; https://cityofeagan.com/parkslist",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "burnsvillemn.gov",
+  "title": "Official pages: Red Oak Park Inclusive Playground; Terrace Oaks East Nature Play Area",
+  "publisher": "City of Burnsville",
+  "url": "https://www.burnsvillemn.gov/Facilities/Facility/Details/Red-Oak-Park-38",
+  "download": "https://www.burnsvillemn.gov/Facilities/Facility/Details/Red-Oak-Park-38 ; https://www.burnsvillemn.gov/facilities/facility/details/Terrace-Oaks-East-47",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "applevalleymn.gov",
+  "title": "Official page: Redwood Park Octopus Playground",
+  "publisher": "City of Apple Valley",
+  "url": "https://www.applevalleymn.gov/1329/Redwood-Park",
+  "download": "https://www.applevalleymn.gov/1329/Redwood-Park",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "mnzoo.org",
+  "title": "Official page: Hanifl Family Wild Woods",
+  "publisher": "Minnesota Zoo",
+  "url": "https://mnzoo.org/hanifl-family-wild-woods/",
+  "download": "https://mnzoo.org/hanifl-family-wild-woods/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "lakevillemn.gov",
+  "title": "Official pages: Antlers Park Playground; King Park Accessible Playground",
+  "publisher": "City of Lakeville",
+  "url": "https://www.lakevillemn.gov/1290/Antlers-Park",
+  "download": "https://www.lakevillemn.gov/1290/Antlers-Park ; https://www.lakevillemn.gov/1299/King-Park",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "rosemountmn.gov",
+  "title": "Official page: Schwarz Pond Nature Based Play Area",
+  "publisher": "City of Rosemount",
+  "url": "https://www.rosemountmn.gov/847/Nature-Based-Play-Area",
+  "download": "https://www.rosemountmn.gov/847/Nature-Based-Play-Area",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "shakopeemn.gov",
+  "title": "Official page: Fun For All Playground",
+  "publisher": "City of Shakopee",
+  "url": "https://www.shakopeemn.gov/business_detail_T11_R627.php",
+  "download": "https://www.shakopeemn.gov/business_detail_T11_R627.php",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "savagemn.gov",
+  "title": "Official page: Savage Community Park Nature Playground",
+  "publisher": "City of Savage",
+  "url": "https://www.savagemn.gov/Home/Components/FacilityDirectory/FacilityDirectory/62/1194",
+  "download": "https://www.savagemn.gov/Home/Components/FacilityDirectory/FacilityDirectory/62/1194",
+  "date": "read 2026-12-27 (one or more pages only through a web search index, because the site refuses automated readers)",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "jordanmn.gov",
+  "title": "Official page: Grassmann Park Ninja Challenge Course",
+  "publisher": "City of Jordan",
+  "url": "https://www.jordanmn.gov/parks",
+  "download": "https://www.jordanmn.gov/parks",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "waconiamn.gov",
+  "title": "Official page: Waterford Park Inclusive Playground",
+  "publisher": "City of Waconia",
+  "url": "https://www.waconiamn.gov/473/Community-Parks",
+  "download": "https://www.waconiamn.gov/473/Community-Parks",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "arb.umn.edu",
+  "title": "Official page: Green Play Yard",
+  "publisher": "University of Minnesota",
+  "url": "https://arb.umn.edu/green-play-yard",
+  "download": "https://arb.umn.edu/green-play-yard",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "elkrivermn.gov",
+  "title": "Official page: Orono Park Playground",
+  "publisher": "City of Elk River",
+  "url": "https://www.elkrivermn.gov/facilities/facility/details/orono-park-19",
+  "download": "https://www.elkrivermn.gov/facilities/facility/details/orono-park-19",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "bayfrontfestivalpark.com",
+  "title": "Official page: Playfront Park",
+  "publisher": "City of Duluth",
+  "url": "https://www.bayfrontfestivalpark.com/playfront-park",
+  "download": "https://www.bayfrontfestivalpark.com/playfront-park",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "duluthmn.gov",
+  "title": "Official page: Lincoln Park Playground and Nature Playscape",
+  "publisher": "City of Duluth",
+  "url": "https://duluthmn.gov/parks/parks-trails/parks-listing/lincoln-park/",
+  "download": "https://duluthmn.gov/parks/parks-trails/parks-listing/lincoln-park/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "hartleynature.org",
+  "title": "Official page: Hartley Nature Playscape",
+  "publisher": "Hartley Nature Center",
+  "url": "https://hartleynature.org/about/building-and-yurt-rentals/",
+  "download": "https://hartleynature.org/about/building-and-yurt-rentals/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "proctormn.gov",
+  "title": "Official page: Playground for Everybody",
+  "publisher": "City of Proctor",
+  "url": "https://proctormn.gov/parks-recreation/",
+  "download": "https://proctormn.gov/parks-recreation/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "exploreminnesota.com",
+  "title": "Official page: Paul Bunyan Park Playground",
+  "publisher": "Explore Minnesota (state tourism office)",
+  "url": "https://www.exploreminnesota.com/family-friendly/best-minnesota-playgrounds",
+  "download": "https://www.exploreminnesota.com/family-friendly/best-minnesota-playgrounds",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "ottertaillakescountry.com",
+  "title": "Official page: Dr. Allen Magnuson Park Playground",
+  "publisher": "Otter Tail Lakes Country Association (tourism office)",
+  "url": "https://ottertaillakescountry.com/park/dr-allen-magnuson-park/",
+  "download": "https://ottertaillakescountry.com/park/dr-allen-magnuson-park/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "moorheadmn.gov",
+  "title": "Official pages: Moorhead Inclusive Playground; Rotary Natural Play Hill",
+  "publisher": "City of Moorhead",
+  "url": "https://www.moorheadmn.gov/parks-rec/parks-and-trails/",
+  "download": "https://www.moorheadmn.gov/parks-rec/parks-and-trails/rotary-natural-play-hill-and-bike-park/",
+  "date": "read 2026-12-27 (one or more pages only through a web search index, because the site refuses automated readers)",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "willmarmn.gov",
+  "title": "Official page: Willmar's Destination Playground",
+  "publisher": "City of Willmar",
+  "url": "https://www.willmarmn.gov/destination_playground/",
+  "download": "https://www.willmarmn.gov/destination_playground/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "ci.stcloud.mn.us",
+  "title": "Official pages: Wilson Park Accessible Playground; Centennial Park Playground",
+  "publisher": "City of St. Cloud",
+  "url": "https://www.ci.stcloud.mn.us/facilities/facility/details/Wilson-Park-24",
+  "download": "https://www.ci.stcloud.mn.us/facilities/facility/details/Wilson-Park-24 ; https://www.ci.stcloud.mn.us/1872/Parks-Referendum-Improvements",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "sartellmn.com",
+  "title": "Official page: Lions Park Inclusive Playground",
+  "publisher": "City of Sartell",
+  "url": "https://www.sartellmn.com/community/parks___trails/regional_parks/lions_park.php",
+  "download": "https://www.sartellmn.com/community/parks___trails/regional_parks/lions_park.php",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "northlandarb.org",
+  "title": "Official page: Northland Arboretum Nature Playscape",
+  "publisher": "Northland Arboretum",
+  "url": "https://northlandarb.org/summer-recreation/",
+  "download": "https://northlandarb.org/summer-recreation/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "redwingmn.gov",
+  "title": "Official page: Colvill Park Universal Playground",
+  "publisher": "City of Red Wing",
+  "url": "https://www.redwingmn.gov/507/Universal-Playground",
+  "download": "https://www.redwingmn.gov/507/Universal-Playground",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "winonamn.gov",
+  "title": "Official page: Every Child's Dream Playground",
+  "publisher": "City of Winona",
+  "url": "https://www.winonamn.gov/Facilities/Facility/Details/Every-Childs-Dream-Playground-59",
+  "download": "https://www.winonamn.gov/Facilities/Facility/Details/Every-Childs-Dream-Playground-59",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "experiencerochestermn.com",
+  "title": "Official page: Silver Lake Adventure Playground and Bicycle Playground",
+  "publisher": "Experience Rochester (tourism office)",
+  "url": "https://www.experiencerochestermn.com/listing/silver-lake-park/291/",
+  "download": "https://www.experiencerochestermn.com/listing/silver-lake-park/291/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "olmstedcounty.gov",
+  "title": "Official page: Path of Imagination Playscape",
+  "publisher": "Olmsted County",
+  "url": "https://www.olmstedcounty.gov/post/path-imagination-playscape",
+  "download": "https://www.olmstedcounty.gov/post/path-imagination-playscape",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "owatonna.gov",
+  "title": "Official page: Manthey Park Inclusive Playground",
+  "publisher": "City of Owatonna",
+  "url": "https://www.owatonna.gov/facilities/facility/details/Manthey-Park-19",
+  "download": "https://www.owatonna.gov/facilities/facility/details/Manthey-Park-19",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "cityofalbertlea.org",
+  "title": "Official page: All Together Inclusive Playground",
+  "publisher": "City of Albert Lea",
+  "url": "https://www.cityofalbertlea.org/parks_trails_fun_spo/all-together-inclusive-playground/",
+  "download": "https://www.cityofalbertlea.org/parks_trails_fun_spo/all-together-inclusive-playground/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "mankatomn.gov",
+  "title": "Official page: Sibley Park Farm Playground",
+  "publisher": "City of Mankato",
+  "url": "https://www.mankatomn.gov/About-Mankato/Parks-Trails-and-Recreation/Parks/Sibley-Farm",
+  "download": "https://www.mankatomn.gov/About-Mankato/Parks-Trails-and-Recreation/Parks/Sibley-Farm",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "northmankato.com",
+  "title": "Official page: Fallenstein Playground",
+  "publisher": "City of North Mankato",
+  "url": "https://www.northmankato.com/_T31_R20.php",
+  "download": "https://www.northmankato.com/_T31_R20.php",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "newulmmn.gov",
+  "title": "Official pages: German Park Castle Playground; Hermann Heights Inclusive Playground",
+  "publisher": "City of New Ulm",
+  "url": "https://www.newulmmn.gov/Facilities/Facility/Details/German-Park-7",
+  "download": "https://www.newulmmn.gov/Facilities/Facility/Details/German-Park-7 ; https://www.newulmmn.gov/Facilities/Facility/Details/Hermann-Heights-Park-Monumnent-10",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "ci.zumbrota.mn.us",
+  "title": "Official page: Kids' Kingdom",
+  "publisher": "City of Zumbrota",
+  "url": "https://www.ci.zumbrota.mn.us/index.asp?SEC=F8BD36E0-EA64-410F-B42C-3C819352F226&DE=05948FF6-7AB9-4FDC-996C-29FBF2FD779B",
+  "download": "https://www.ci.zumbrota.mn.us/index.asp?SEC=F8BD36E0-EA64-410F-B42C-3C819352F226&DE=05948FF6-7AB9-4FDC-996C-29FBF2FD779B",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "neycenter.org",
+  "title": "Official page: Ney Nature Play Area",
+  "publisher": "Ney Nature Center",
+  "url": "https://neycenter.org/visit-us/trail-map/",
+  "download": "https://neycenter.org/visit-us/trail-map/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words.",
+  "used_for": "facts of the notable playgrounds"
+ },
+ {
+  "key": "also-em",
+  "title": "\"Best Minnesota Playgrounds\"",
+  "publisher": "Explore Minnesota (state tourism office)",
+  "url": "https://www.exploreminnesota.com/family-friendly/best-minnesota-playgrounds",
+  "download": "https://www.exploreminnesota.com/family-friendly/best-minnesota-playgrounds",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-emtc",
+  "title": "\"Best Playgrounds in Minneapolis-St. Paul\"",
+  "publisher": "Explore Minnesota (state tourism office)",
+  "url": "https://www.exploreminnesota.com/family-friendly/best-playgrounds-minneapolis-st-paul",
+  "download": "https://www.exploreminnesota.com/family-friendly/best-playgrounds-minneapolis-st-paul",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-mp",
+  "title": "\"17 Twin Cities Playgrounds You Don't Want to Miss\", May 13, 2026",
+  "publisher": "Minnesota Parent",
+  "url": "https://www.minnesotaparent.com/playgrounds-twin-cities/",
+  "download": "https://www.minnesotaparent.com/playgrounds-twin-cities/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-mph",
+  "title": "\"Lions Volunteer Park in Hugo\"",
+  "publisher": "Minnesota Parent",
+  "url": "https://www.minnesotaparent.com/lions-volunteer-park-in-hugo/",
+  "download": "https://www.minnesotaparent.com/lions-volunteer-park-in-hugo/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-mpa",
+  "title": "\"Antlers Park Lakeville\"",
+  "publisher": "Minnesota Parent",
+  "url": "https://www.minnesotaparent.com/antlers-park-lakeville/",
+  "download": "https://www.minnesotaparent.com/antlers-park-lakeville/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-mpw",
+  "title": "\"Westwood Hills Nature Center Is a Must-Visit for Families\"",
+  "publisher": "Minnesota Parent",
+  "url": "https://www.minnesotaparent.com/westwood-hills-nature-center/",
+  "download": "https://www.minnesotaparent.com/westwood-hills-nature-center/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-ff10",
+  "title": "\"10 of the Best Twin Cities Playgrounds\", March 10, 2026",
+  "publisher": "Family Fun Twin Cities",
+  "url": "https://www.familyfuntwincities.com/10-best-twin-cities-playgrounds/",
+  "download": "https://www.familyfuntwincities.com/10-best-twin-cities-playgrounds/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-ffn",
+  "title": "\"Nature Playgrounds in the Twin Cities\", February 8, 2026",
+  "publisher": "Family Fun Twin Cities",
+  "url": "https://www.familyfuntwincities.com/twin-cities-nature-playgrounds/",
+  "download": "https://www.familyfuntwincities.com/twin-cities-nature-playgrounds/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-ffi",
+  "title": "\"Twin Cities Inclusive Playgrounds List\"",
+  "publisher": "Family Fun Twin Cities",
+  "url": "https://www.familyfuntwincities.com/twin-cities-accommodations/",
+  "download": "https://www.familyfuntwincities.com/twin-cities-accommodations/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-ffg",
+  "title": "\"Grassmann Park\"",
+  "publisher": "Family Fun Twin Cities",
+  "url": "https://www.familyfuntwincities.com/locations/grassmann-park-jordan-mn/",
+  "download": "https://www.familyfuntwincities.com/locations/grassmann-park-jordan-mn/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-gil",
+  "title": "\"Inclusive Play Map\"",
+  "publisher": "Gillette Children's",
+  "url": "https://www.gillettechildrens.org/together-we-play",
+  "download": "https://www.gillettechildrens.org/together-we-play",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-msp",
+  "title": "\"Playgrounds For All\", September 29, 2014",
+  "publisher": "Mpls.St.Paul Magazine",
+  "url": "https://mspmag.com/kids-and-family/the-fam/playgrounds-for-all/",
+  "download": "https://mspmag.com/kids-and-family/the-fam/playgrounds-for-all/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-mnc",
+  "title": "\"Nature Play Area Map\"",
+  "publisher": "Minnesota Children and Nature Connection",
+  "url": "https://sites.google.com/view/mncnc/home/nature-play-area-map",
+  "download": "https://sites.google.com/view/mncnc/home/nature-play-area-map",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-wnn",
+  "title": "\"Lake Elmo Park Reserve Playground Reopens\", July 11, 2025",
+  "publisher": "Woodbury News Net",
+  "url": "https://woodburynewsnet.org/?p=4332",
+  "download": "https://woodburynewsnet.org/?p=4332",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-mpr",
+  "title": "\"Innovative Woodbury playground designed for kids of all abilities\", June 24, 2016",
+  "publisher": "MPR News",
+  "url": "https://www.mprnews.org/story/2016/06/24/woodbury-playground-madisons-place-inclusive",
+  "download": "https://www.mprnews.org/story/2016/06/24/woodbury-playground-madisons-place-inclusive",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-bd",
+  "title": "\"Northland Arboretum breaks ground on nature playscape\", June 2024",
+  "publisher": "Brainerd Dispatch",
+  "url": "https://www.brainerddispatch.com/news/local/northland-arboretum-breaks-ground-on-nature-playscape",
+  "download": "https://www.brainerddispatch.com/news/local/northland-arboretum-breaks-ground-on-nature-playscape",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-strib",
+  "title": "\"New inclusive playground opens up in Edina's Rosland Park\", October 2016",
+  "publisher": "Star Tribune",
+  "url": "https://www.startribune.com/new-inclusive-playground-opens-up-in-edina-s-rosland-park/399125541",
+  "download": "https://www.startribune.com/new-inclusive-playground-opens-up-in-edina-s-rosland-park/399125541",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-fox9",
+  "title": "\"Challenge course opens in Bloomington\"",
+  "publisher": "Fox 9",
+  "url": "https://fox9.com/video/1468505",
+  "download": "https://fox9.com/video/1468505",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-fox21",
+  "title": "\"The Playground For EveryBODY In Proctor Completed After Ten Years\"",
+  "publisher": "Fox 21",
+  "url": "https://www.fox21online.com/?p=970395",
+  "download": "https://www.fox21online.com/?p=970395",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-lsi",
+  "title": "\"Inclusive Playground at Southside Regional Park\"",
+  "publisher": "Landscape Structures (maker)",
+  "url": "https://www.playlsi.com/en/commercial-playground-equipment/playgrounds/inclusive-playground-at-southside-regional-park/",
+  "download": "https://www.playlsi.com/en/commercial-playground-equipment/playgrounds/inclusive-playground-at-southside-regional-park/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-lsim",
+  "title": "\"Sibley Park\"",
+  "publisher": "Landscape Structures (maker)",
+  "url": "https://www.playlsi.com/en/commercial-playground-equipment/playgrounds/sibley-park/",
+  "download": "https://www.playlsi.com/en/commercial-playground-equipment/playgrounds/sibley-park/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ },
+ {
+  "key": "also-roch",
+  "title": "\"Work at Silver Lake Park Pauses for Winter; Playground Opening November 8\" (2025)",
+  "publisher": "City of Rochester",
+  "url": "https://www.rochestermn.gov/Home/Components/News/News/10296/",
+  "download": "https://www.rochestermn.gov/Home/Components/News/News/10296/",
+  "date": "read 2026-12-27",
+  "terms": "Ordinary web page, no licence stated. Facts are given in own words, with the source named in the text.",
+  "used_for": "second source for choosing and describing notable playgrounds"
+ }
+]

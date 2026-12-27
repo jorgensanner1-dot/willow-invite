@@ -1,0 +1,13 @@
+// Looks at the map of all Minnesota: node state.mjs <outdir> name:lon,lat,zoom,pitch,bearing[,ground] ...      env PORT LOOK W H DPR SHOW
+import { createRequire } from 'module'; import { mkdirSync } from 'fs'; const { chromium } = createRequire('/')('playwright');
+const [out, ...views] = process.argv.slice(2), PORT = process.env.PORT || 8124, LOOK = process.env.LOOK || 'light'; mkdirSync(out, { recursive: true });
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const UA = 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36 MVNWRApp/1.3';
+const c = await b.newContext({ viewport: { width: +(process.env.W || 412), height: +(process.env.H || 839) }, deviceScaleFactor: +(process.env.DPR || 1.5), isMobile: true, hasTouch: true, reducedMotion: 'reduce', userAgent: UA, timezoneId: 'America/Chicago' });
+const p = await c.newPage(); const bad = []; p.on('console', m => { if (/error|warn/.test(m.type())) bad.push(m.type() + ' ' + m.text().slice(0, 300)); }); p.on('pageerror', e => bad.push('PAGE ' + e.stack.slice(0, 500)));
+for (const v of views) { const [name, rest] = v.split(':'), [lon, lat, zoom, pitch = 0, bearing = 0, ground = 'map'] = rest.split(',').map((x, i) => (i < 5 ? +x : x)); const t = Date.now();
+  const set = { look: LOOK, ground, rise: 2.5, view: { center: [lon, lat], zoom, pitch, bearing }, show: { units: true, approved: false, hunting: false, trails: true, places: true, parks: true, wild: true, forests: true, play: true, owners: /owners/.test(process.env.SHOW || ''), roads: true, buildings: true, names: true, photos: false, notes: true, routes: true } };
+  await p.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: 'commit' }); await p.evaluate(s => localStorage.setItem('mvnwr-3d', JSON.stringify(s)), set); await p.reload({ waitUntil: 'commit' });
+  await p.waitForFunction(() => window.__map && window.__map.loaded() && !document.querySelector('#cover:not(.gone)'), null, { timeout: 90000 }).catch(e => bad.push('slow ' + name)); await p.waitForTimeout(700); await p.waitForFunction(() => window.__map.areTilesLoaded(), null, { timeout: 30000 }).catch(() => {}); await p.waitForTimeout(500);
+  await p.screenshot({ path: `${out}/${name}.png` }); console.log(name, ((Date.now() - t) / 1000).toFixed(1) + ' s', await p.evaluate(() => document.querySelector('#here').innerText.replace(/\n/g, ', '))); }
+console.log(bad.length ? [...new Set(bad)].slice(0, 12).join('\n') : 'no errors'); await b.close();

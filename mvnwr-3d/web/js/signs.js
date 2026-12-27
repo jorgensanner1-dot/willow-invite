@@ -20,6 +20,16 @@ export const ICON = {
   town: 'M4 20V9.5l5-3.5 5 3.5V20M14 20v-7.5h6V20M7.5 12h3M7.5 15.5h3M3 20h18',
   unit: 'M4 6.5 9.5 4l5 2.5L20 4v13.5L14.5 20l-5-2.5L4 20zM9.5 4v13.5M14.5 6.5V20',
   trail: 'M6.5 20.5c0-4 9-3.5 9-8s-7-3.5-7-8',
+  statepark: 'M12 21v-5M12 3 7.5 9h2.4L6 14h12l-3.9-5h2.4zM4 21h16',
+  national: 'M3.5 19 9 9l3.3 5.6L15 10.5l5.5 8.5zM8 4.5h8',
+  refuge: 'M3.5 13.5c3-.6 4.5-5.5 8.5-5.5 3 0 4 1.8 4.3 3.5L21 13l-4.9 1.5c-.8 3-3.3 4.5-7.1 4.5H4.5L8 15.8M13 10.9v.1',
+  lot: 'M8.5 20V4.5h5a4.3 4.3 0 0 1 0 8.6h-5',
+  camp: 'M12 5 3.5 19.5h17zM12 12l-3 7.5h6z',
+  play: 'M5 20 9 5M9 5h9.5M18.5 5v15M12 5v8.5M16 5v8.5M10.5 13.5h7M4 20h16',
+  playbig: 'M5 20 9 5M9 5h9.5M18.5 5v15M12 5v8.5M16 5v8.5M10.5 13.5h7M4 20h16',
+  drink: 'M12 4c3 4.2 5.2 6.8 5.2 10a5.2 5.2 0 0 1-10.4 0c0-3.2 2.2-5.8 5.2-10z',
+  beach: 'M3 18.5c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5M12 13.5V6M5.5 9.5C7 6.5 9.3 5 12 5s5 1.5 6.5 4.5z',
+  owner: 'M4 19V8l8-4 8 4v11M4 19h16M9 19v-6h6v6',
   'my-note': 'M5 4.5h14v11l-4.5 4.5H5zM19 15.5h-4.5V20M8.5 9h7M8.5 12.5h4',
   'my-star': 'M12 4l2.3 5.1 5.5.6-4.1 3.7 1.2 5.5L12 16.1l-4.9 2.8 1.2-5.5L4.2 9.7l5.5-.6z',
   'my-view': 'M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12zM12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z',
@@ -36,6 +46,7 @@ const HERE = '#B4401F';
 const PIN = {
   visitor_center: '#7A3E2C', trailhead: '#4D6B3C', entrance: '#7A3E2C', boat_launch: '#3F6676', overlook: '#4D6B3C', fishing: '#3F6676', historic: '#5A3F33',
   ...Object.fromEntries(Object.keys(ICON).filter(k => k.startsWith('my-')).map(k => [k, '#7B2D8E'])),      // the person's own notes
+  drink: '#3F6676', beach: '#3F6676', statepark: '#3F6B2F', national: '#6B4A2A', refuge: '#2F6B63', lot: '#4D6B8A', camp: '#7A5A2C', play: '#A07C4A', playbig: '#C06C1F',
   restroom: '#5E554A', kiosk: '#4D6B3C', picnic: '#4D6B3C', park: '#56663F', nature: '#56663F', natural: '#56663F', landmark: '#5A3F33',
 };
 
