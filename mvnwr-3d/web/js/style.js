@@ -12,7 +12,7 @@ const LIGHT = {
   rail: '#9D9384', trailRefuge: '#7A3E2C', trailState: '#B57A4A', trailRegional: '#A5684A',
   county: '#A79A86', ink: '#3A342D', inkSoft: '#5E554A', city: '#625849', landmark: '#5A3F33', halo: '#F7F1E3',
   huntOpen: '#DDA06A', huntSpecial: '#EAD79F', huntLine: '#7E4518', ramp: '#EFE3CF', township: '#8A7D68', countyText: '#7D705C', trailOther: '#8A5230',
-  river: '#2F6F86', pick: '#B4401F', pickCase: '#FFF9EA', me: '#2A6FA8',
+  river: '#2F6F86', pick: '#B4401F', pickCase: '#FFF9EA', me: '#2A6FA8', mine: '#7B2D8E', mineText: '#5E2170',
   sign: '#FFFDF6', signCounty: '#F6F0E2', signInk: '#3A342D', signLine: '#4B443A', signCountyLine: '#A79A86', signState: '#3F5F80',
   floodDeep: '#4F8596', floodMid: '#79A9B6', floodThin: '#9FC3C9',
   sky: '#DCE4DF', horizon: '#F3E9D4', fog: '#F0E7D4', shade: 1,
@@ -31,7 +31,7 @@ const DARK = {
   rail: '#7E7766', trailRefuge: '#F3A588', trailState: '#D49F6C', trailRegional: '#C78F70',
   county: '#7A7463', ink: '#EFE8D8', inkSoft: '#C3BAA7', city: '#DDD4C0', landmark: '#E5C6B0', halo: '#1D1F18',
   huntOpen: '#A7683A', huntSpecial: '#7F7244', huntLine: '#E8A874', ramp: '#6B6657', township: '#A39A86', countyText: '#A2998A', trailOther: '#D8A97F',
-  river: '#6FB3CB', pick: '#FFD23F', pickCase: '#17180F', me: '#5AA4E0',
+  river: '#6FB3CB', pick: '#FFD23F', pickCase: '#17180F', me: '#5AA4E0', mine: '#D9A1EA', mineText: '#E9CBF3',
   sign: '#D9D2C1', signCounty: '#B9B19E', signInk: '#262219', signLine: '#191A14', signCountyLine: '#191A14', signState: '#3F5F80',
   floodDeep: '#2F7593', floodMid: '#3F8CAA', floodThin: '#63A9BF',
   sky: '#151A1C', horizon: '#40433A', fog: '#3A3C31', shade: 0,
@@ -58,6 +58,9 @@ export const GROUP = {
   buildings: ['buildings'],
   names: ['cities', 'townships', 'counties-names', 'water-names', 'stream-names'],
   places: ['places-small', 'landmarks', 'places'],
+  photos: ['heat'],
+  routes: ['routes-case', 'routes'],
+  notes: ['notes'],
 };
 
 /** `data` has the names, the river and the finest zoom level of each kind of tile; `C` is one of the two sets of colours. */
@@ -91,6 +94,10 @@ export function makeStyle(data, C) {
       labels: { type: 'geojson', data: data.labels },
       river: { type: 'geojson', data: data.river },
       pick: { type: 'geojson', data: empty() },
+      heat: { type: 'raster', tiles: ['mv://heat/{z}/{x}/{y}/0'], tileSize: 512, minzoom: 0, maxzoom: 19 },
+      routes: { type: 'geojson', data: empty() },
+      live: { type: 'geojson', data: empty() },
+      notes: { type: 'geojson', data: empty() },
       me: { type: 'geojson', data: empty() },
     },
     sky: {
@@ -147,6 +154,8 @@ export function makeStyle(data, C) {
       vec('roads', 'roads', { type: 'line', filter: is('c', 'fwy_i', 'fwy', 'hwy'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
         'line-color': ['match', ['get', 'c'], 'fwy_i', C.interstate, ['match', ['get', 's'], 'US', C.us, C.mn]], 'line-width': roadWidth(1) } }),
 
+      { id: 'heat', type: 'raster', source: 'heat', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } },
+
       vec('trails-other', 'trails', { type: 'line', minzoom: 9.5, filter: is('k', 'state', 'regional'), layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: {
         'line-color': ['match', ['get', 'k'], 'state', C.trailState, C.trailRegional], 'line-width': linear(10, 0.8, 14, 1.8, 17, 3.6), 'line-dasharray': [2.4, 1.3] } }),
       vec('trails-case', 'trails', { type: 'line', minzoom: 11, filter: is('k', 'fws'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
@@ -156,11 +165,16 @@ export function makeStyle(data, C) {
       vec('trails', 'trails', { type: 'line', filter: ['all', is('k', 'fws'), ['!=', ['get', 'p'], 1]], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
         'line-color': C.trailRefuge, 'line-width': linear(9, 0.8, 11, 1.2, 14, 2.6, 17, 5) } }),
 
+      { id: 'routes-case', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.pickCase, 'line-width': linear(9, 2.4, 13, 4.6, 16, 7.5), 'line-opacity': 0.75 } },
+      { id: 'routes', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.mine, 'line-width': linear(9, 1.2, 13, 2.6, 16, 4.2) } },
+
       { id: 'river-line', type: 'line', source: 'river', layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.river, 'line-width': linear(9, 2, 13, 4), 'line-opacity': 0.55 } },
       { id: 'pick-case', type: 'line', source: 'pick', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.pickCase, 'line-width': linear(9, 4, 13, 7, 16, 11), 'line-opacity': 0.92 } },
       { id: 'pick-dash', type: 'line', source: 'pick', filter: ['==', ['get', 'p'], 1], paint: { 'line-color': C.pick, 'line-width': linear(9, 2, 13, 3.6, 16, 6), 'line-dasharray': [1.6, 1.1] } },      // on private or city land
       { id: 'pick-line', type: 'line', source: 'pick', filter: ['!=', ['get', 'p'], 1], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {
         'line-color': ['match', ['get', 'kind'], 'trail', C.pick, C.refugeText], 'line-width': linear(9, 2, 13, 3.6, 16, 6) } },
+      { id: 'live-case', type: 'line', source: 'live', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.pickCase, 'line-width': linear(9, 4, 13, 7, 16, 11), 'line-opacity': 0.92 } },
+      { id: 'live', type: 'line', source: 'live', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.mine, 'line-width': linear(9, 2.4, 13, 4, 16, 6.5) } },
       { id: 'me-area', type: 'fill', source: 'me', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': C.me, 'fill-opacity': 0.16 } },
 
       vec('buildings', 'buildings', { type: 'fill-extrusion', minzoom: 13, paint: {
@@ -204,6 +218,8 @@ export function makeStyle(data, C) {
         'text-field': ['step', ['zoom'], ['get', 'n'], 10.6, ['format', ['get', 'n'], {}, '\n', {}, ['get', 'sub'], { 'text-font': ['literal', SANS], 'font-scale': 0.7 }]],
         'text-font': SERIF, 'text-size': linear(8.4, 13.5, 11, 18, 14, 23), 'text-anchor': 'bottom', 'text-offset': linear(8.4, ['literal', [0, -1.95]], 11, ['literal', [0, -1.5]], 14, ['literal', [0, -1.2]]), 'text-max-width': 9, 'text-line-height': 1.08 },
       { ...text(C.refugeText), 'text-halo-width': 1.8 }),
+      { id: 'notes', type: 'symbol', source: 'notes', layout: { 'icon-image': ['concat', 'pin-', ['get', 'icon']], 'icon-anchor': 'bottom', 'icon-size': linear(9, 0.8, 14, 1), 'icon-allow-overlap': true, 'icon-padding': 1,
+        'text-field': ['step', ['zoom'], '', 11, ['get', 'n']], 'text-font': SANS_BOLD, 'text-size': linear(11, 12, 15, 14), 'text-anchor': 'bottom', 'text-offset': [0, -2.55], 'text-optional': true, 'text-max-width': 8 }, paint: text(C.mineText) },
       { id: 'pick-point', type: 'symbol', source: 'pick', filter: ['==', ['geometry-type'], 'Point'], layout: { 'icon-image': 'pin-here', 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': 1.04,
         'text-field': ['coalesce', ['get', 'n'], ''], 'text-font': SANS_BOLD, 'text-size': 14, 'text-anchor': 'bottom', 'text-offset': [0, -2.7], 'text-allow-overlap': true }, paint: text(C.pick) },
       { id: 'me-dot', type: 'symbol', source: 'me', filter: ['==', ['geometry-type'], 'Point'], layout: { 'icon-image': 'me', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },

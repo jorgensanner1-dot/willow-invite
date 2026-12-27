@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing this app stores is copied to a cloud backup or to another phone. -->
+<!-- Nothing that this app stores goes into a cloud backup. Notes and routes move along when the person sets up a new phone from this one. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />
@@ -9,10 +9,7 @@
         <exclude domain="external" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="root" />
-        <exclude domain="file" />
-        <exclude domain="database" />
-        <exclude domain="sharedpref" />
-        <exclude domain="external" />
+        <include domain="file" path="mine/" />
+        <include domain="file" path="routes/" />
     </device-transfer>
 </data-extraction-rules>

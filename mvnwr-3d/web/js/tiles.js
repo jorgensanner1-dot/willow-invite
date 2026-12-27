@@ -3,6 +3,7 @@ import { addProtocol } from '../vendor/maplibre-gl.mjs';
 
 const BASE = new URL('../data/', import.meta.url).href;
 const waiting = new Map();
+const heatReady = [];
 let worker, nextId = 1, index = null, onBytes = null, preloading = null;
 
 /** Start the worker and tell it which tile is in which pack. `onTrouble` hears true when the connection fails and false when it is back, and true twice when a file does not exist any more. */
@@ -25,6 +26,13 @@ export async function startTiles(onTrouble) {
       if (onBytes) onBytes(m.bytes);
     } else if (m.type === 'trouble') {
       onTrouble(m.on, m.gone);
+    } else if (m.type === 'heat') {
+      heatReady.splice(0).forEach(f => f());
+    } else if (m.type === 'heights') {
+      const w = waiting.get(m.id);
+      waiting.delete(m.id);
+      if (m.error) w.no(new Error(m.error));
+      else w.yes(m.h);
     } else if (m.type === 'preloaded' && preloading) {
       if (m.error) preloading.no(new Error(m.error));
       else preloading.yes();
@@ -99,5 +107,25 @@ export function preload(names, progress) {
   return new Promise((yes, no) => {
     preloading = { yes, no };
     worker.postMessage({ type: 'preload', packs: names });
+  });
+}
+
+/** Gives the positions of the person's photos to the worker, which draws the heat map: [longitude, latitude, ...] */
+export function setPhotos(at) {
+  return new Promise(ok => {
+    heatReady.push(ok);
+    worker.postMessage({ type: 'heat', photos: at }, [at.buffer]);
+  });
+}
+/** The zoom level of the whole map, for the size of the glow. Told to the worker and not in the address of the tiles: a tile that was asked for earlier may arrive later. */
+export const setGlow = view => worker.postMessage({ type: 'glow', view });
+
+/** Metres above sea level at points [[longitude, latitude], ...], from the ground model; NaN outside of it. */
+export function heightsAt(points) {
+  const at = new Float64Array(points.length * 2), id = nextId++;
+  points.forEach((p, i) => { at[2 * i] = p[0]; at[2 * i + 1] = p[1]; });
+  return new Promise((yes, no) => {
+    waiting.set(id, { yes, no });
+    worker.postMessage({ type: 'heights', id, at }, [at.buffer]);
   });
 }

@@ -1,12 +1,16 @@
 package org.mvnwr.map3d;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.UiModeManager;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
@@ -20,8 +24,11 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
+import android.provider.DocumentsContract;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.DisplayCutout;
+import android.view.HapticFeedbackConstants;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -31,6 +38,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -45,6 +53,13 @@ import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -77,6 +92,14 @@ import java.util.regex.Pattern;
  *    app's own windows have it too.
  *  - Optional: fetch('/shell?slider=top,bottom'), in CSS pixels, empty when there is none: across the screen at this height
  *    a finger moves a slider, and Android does not take the movement for its back gesture.
+ *  - window.Keeper: keeps what the person makes, saves and sends files, see Keeper.java.
+ *  - /photos/state, /photos/points and /photos/picture?id=…&video=0&size=320: the photos on this phone, see PhotoIndex.java.
+ *    fetch('/shell?photos=ask') shows Android's question, photos=refresh looks for new ones, photos=settings opens the
+ *    phone's page about this app, photo=ID&video=0 opens one in the phone's own gallery.
+ *  - /route/state?from=N: the route that is being recorded, see RouteService.java. fetch('/shell?route=start&kind=walk'),
+ *    then pause, resume and finish. /route/left lists finished routes that the page has not taken over yet,
+ *    /route/read?id=… gives one of them, /shell?route=forget&id=… deletes it here, route=location opens the phone's settings for location.
+ *  - fetch('/shell?buzz=1'): a short tremble, as an answer to a long press.
  *  - The address ends with #calm after the map has stopped several times: the page should start with its simplest view.
  *  - Save what matters (map position, choices) in localStorage or after the # of the address: Android may stop the page
  *    while the app is in the background. The app then loads it again, with the same part after the #.
@@ -89,9 +112,16 @@ public final class MainActivity extends Activity {
     private static final String STATE_URL = "url";
     private static final String STATE_EVEN_IF_OLD = "evenIfOld";
     private static final String STATE_SECOND_TRY = "secondTry";
+    private static final String STATE_LETTER = "letter";
+    private static final String STATE_KIND = "kind";
 
     private static final String PREFS = "app";
     private static final String LOOK = "look";
+
+    private static final int ASK_ROUTE = 3;
+    private static final int PICK_FILE = 4;
+    private static final int SAVE_FILE = 5;
+    private static final int ASK_NOTICE = 6;
 
     /** Address of the optional messages from the page, see above. */
     private static final String SHELL_PATH = "/shell";
@@ -129,6 +159,13 @@ public final class MainActivity extends Activity {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private AssetSite site;
     private LocationGate location;
+    private PhotoIndex photos;
+    private Keeper keeper;
+    private volatile boolean askingForPhotos;
+    private volatile boolean askingForRoute;
+    private String routeKind; // what the person wants to record, while Android asks for the permission
+    private String letter; // the file that waits for a place to be saved, see ShareProvider
+    private ValueCallback<Uri[]> picked; // the page waits for a file
     private FrameLayout root;
 
     /** Null while there is no page: before the first start, after its process was killed, or when WebView is missing. */
@@ -162,9 +199,13 @@ public final class MainActivity extends Activity {
             url = ownPage(before.getString(STATE_URL));
             evenIfOld = before.getBoolean(STATE_EVEN_IF_OLD);
             secondTry = before.getBoolean(STATE_SECOND_TRY);
+            letter = before.getString(STATE_LETTER);
+            routeKind = before.getString(STATE_KIND);
         }
         site = new AssetSite(getAssets());
         location = new LocationGate(this);
+        photos = new PhotoIndex(this);
+        keeper = new Keeper(getFilesDir(), l -> ui.post(() -> handOver(l)));
         root = new FrameLayout(this);
         root.setOnApplyWindowInsetsListener((v, insets) -> onInsets(insets));
         setContentView(root);
@@ -212,6 +253,8 @@ public final class MainActivity extends Activity {
         out.putString(STATE_URL, url);
         out.putBoolean(STATE_EVEN_IF_OLD, evenIfOld);
         out.putBoolean(STATE_SECOND_TRY, secondTry);
+        out.putString(STATE_LETTER, letter);
+        out.putString(STATE_KIND, routeKind);
     }
 
     @Override
@@ -233,6 +276,197 @@ public final class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
         if (request == LocationGate.REQUEST) location.onAnswer();
+        else if (request == PhotoIndex.REQUEST) {
+            askingForPhotos = false;
+            photos.refresh();
+        } else if (request == ASK_ROUTE) {
+            askingForRoute = false;
+            if (RouteService.allowed(this)) startRoute(routeKind);
+            else RouteService.trouble = "permission";
+        }
+    }
+
+    // ---- photos, routes and files --------------------------------------------------------------------------------------
+
+    private void onPhotos(String what) {
+        switch (what) {
+            case "ask":
+                if ("yes".equals(photos.allowed())) {
+                    photos.refresh();
+                } else {
+                    askingForPhotos = true;
+                    photos.ask(this);
+                }
+                break;
+            case "refresh":
+                photos.refresh();
+                break;
+            case "settings":
+                open(this, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+                break;
+            default:
+        }
+    }
+
+    private void openPhoto(String id, boolean video) {
+        try {
+            open(this, new Intent(Intent.ACTION_VIEW).setDataAndType(PhotoIndex.uri(Long.parseLong(id), video), video ? "video/*" : "image/*")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        } catch (NumberFormatException e) {
+            Log.w(TAG, "no such photo");
+        }
+    }
+
+    private void onRoute(String what, String kind, String id) {
+        if (RouteService.START.equals(what)) {
+            startRoute(kind);
+        } else if ("location".equals(what)) {
+            open(this, new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+        } else if ("forget".equals(what)) {
+            File f = id == null || !id.matches("r[0-9]+") ? null : new File(RouteLog.folder(getFilesDir()), id + ".csv");
+            if (f != null && f.isFile() && !f.delete()) Log.w(TAG, "could not delete " + id);
+        } else if (RouteService.unfinished(this) != null) {
+            try {
+                RouteService.send(this, what, null);
+            } catch (IllegalStateException e) { // not from the background
+                Log.w(TAG, "the route was not told to " + what, e);
+            }
+        }
+    }
+
+    private void startRoute(String kind) {
+        SharedPreferences asked = getSharedPreferences("asked", MODE_PRIVATE);
+        String notice = "android.permission.POST_NOTIFICATIONS"; // the message with the distance; the route is recorded without it too
+        if (RouteService.allowed(this)) {
+            RouteService.trouble = null;
+            RouteService.send(this, RouteService.START, kind);
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(notice) != PackageManager.PERMISSION_GRANTED && !asked.getBoolean("notice", false)) {
+                asked.edit().putBoolean("notice", true).apply();
+                requestPermissions(new String[] {notice}, ASK_NOTICE);
+            }
+            return;
+        }
+        asked.edit().putBoolean("notice", true).apply();
+        routeKind = kind;
+        askingForRoute = true;
+        String[] place = {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
+        String[] both = {place[0], place[1], notice};
+        requestPermissions(Build.VERSION.SDK_INT >= 33 ? both : place, ASK_ROUTE);
+    }
+
+    private static WebResourceResponse json(String text) {
+        return new WebResourceResponse("application/json", "utf-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"),
+                new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** Called on WebView's own threads. */
+    private WebResourceResponse data(Uri u) {
+        String path = String.valueOf(u.getPath());
+        try {
+            switch (path) {
+                case "/photos/state":
+                    return json(photos.state().replaceFirst("\\{", "{\"asking\":" + askingForPhotos + ","));
+                case "/photos/points":
+                    return json(photos.points());
+                case "/photos/picture": {
+                    byte[] b = photos.picture(Long.parseLong(u.getQueryParameter("id")), "1".equals(u.getQueryParameter("video")), Integer.parseInt(u.getQueryParameter("size")));
+                    return b == null ? AssetSite.status(404, "Not Found") : new WebResourceResponse("image/jpeg", null, 200, "OK",
+                            Collections.singletonMap("Cache-Control", "private, max-age=86400"), new ByteArrayInputStream(b));
+                }
+                case "/route/state": {
+                    String from = u.getQueryParameter("from");
+                    RouteLog r = RouteService.route != null ? RouteService.route : RouteService.unfinished(this);
+                    String trouble = RouteService.trouble;
+                    return json("{\"asking\":" + askingForRoute + ",\"running\":" + RouteService.running + ",\"trouble\":" + (trouble == null ? "null" : "\"" + trouble + "\"")
+                            + ",\"route\":" + (r == null ? "null" : r.json(from == null ? 0 : Integer.parseInt(from), RouteService.now())) + ",\"saver\":" + RouteService.saves(this) + "}");
+                }
+                case "/route/left": {
+                    String[] names = RouteLog.folder(getFilesDir()).list((folder, name) -> name.matches("r[0-9]+\\.csv"));
+                    RouteLog now = RouteService.unfinished(this);
+                    StringBuilder b = new StringBuilder("[");
+                    for (String name : names == null ? new String[0] : names) {
+                        String id = name.substring(0, name.length() - 4);
+                        if (now == null || !now.id.equals(id)) b.append(b.length() > 1 ? "," : "").append('"').append(id).append('"');
+                    }
+                    return json(b.append(']').toString());
+                }
+                case "/route/read": {
+                    String id = String.valueOf(u.getQueryParameter("id"));
+                    if (!id.matches("r[0-9]+")) return AssetSite.status(404, "Not Found");
+                    return json(RouteLog.open(new File(RouteLog.folder(getFilesDir()), id + ".csv")).json(0, RouteService.now()));
+                }
+                default:
+                    return null;
+            }
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "no answer to " + path, e);
+            return AssetSite.status(404, "Not Found");
+        }
+    }
+
+    /** A copy of notes and routes: into a file of the person's choice, or to another app. */
+    private void handOver(Keeper.Letter l) {
+        try {
+            String name = ShareProvider.put(this, l.name, l.text); // in a file, because Android may end this app while its own window is open
+            if (l.save) {
+                if (letter != null) return; // the window to choose the place is open already
+                letter = name;
+                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, l.name), SAVE_FILE);
+            } else {
+                Uri u = ShareProvider.address(name);
+                Intent i = new Intent(Intent.ACTION_SEND).setType("application/gpx+xml").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                i.setClipData(ClipData.newRawUri(l.name, u));
+                startActivity(Intent.createChooser(i, l.name));
+            }
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "could not hand over " + l.name, e);
+            if (l.save) letter = null;
+            Toast.makeText(this, e instanceof IOException ? R.string.not_saved : R.string.no_app_for_link, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent back) {
+        super.onActivityResult(request, result, back);
+        if (request == PICK_FILE && picked != null) {
+            picked.onReceiveValue(result == RESULT_OK && back != null ? files(back) : null);
+            picked = null;
+        } else if (request == SAVE_FILE) {
+            String name = letter;
+            letter = null;
+            Uri u = result == RESULT_OK && back != null ? back.getData() : null;
+            if (u == null) return;
+            new Thread(() -> { // the place may be somewhere slow, such as a memory card
+                int words = R.string.not_saved;
+                try {
+                    if (name == null) throw new IOException("the text is gone");
+                    try (InputStream in = new FileInputStream(ShareProvider.file(this, name)); OutputStream out = getContentResolver().openOutputStream(u, "wt")) {
+                        byte[] part = new byte[1 << 16];
+                        for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
+                    }
+                    words = R.string.saved;
+                } catch (IOException | RuntimeException e) {
+                    Log.w(TAG, "could not save " + name, e);
+                    try { // Android has made the file already; an empty one would look like a copy of everything
+                        DocumentsContract.deleteDocument(getContentResolver(), u);
+                    } catch (IOException | RuntimeException f) {
+                        Log.w(TAG, "the empty file stays", f);
+                    }
+                }
+                int say = words;
+                ui.post(() -> Toast.makeText(this, say, Toast.LENGTH_LONG).show());
+            }).start();
+        }
+    }
+
+    /** All files that were chosen; WebView's own parseResult() finds none when there are several. */
+    private static Uri[] files(Intent back) {
+        ClipData c = back.getClipData();
+        if (c == null) return back.getData() == null ? null : new Uri[] {back.getData()};
+        Uri[] u = new Uri[c.getItemCount()];
+        for (int i = 0; i < u.length; i++) u[i] = c.getItemAt(i).getUri();
+        return u;
     }
 
     // ---- the page ----------------------------------------------------------------------------------------------------
@@ -321,6 +555,7 @@ public final class MainActivity extends Activity {
         w.setVerticalScrollBarEnabled(false);
         w.setHorizontalScrollBarEnabled(false);
         w.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+        w.addJavascriptInterface(keeper, "Keeper");
         w.setWebViewClient(new PageClient());
         w.setWebChromeClient(new PageChrome());
     }
@@ -410,14 +645,24 @@ public final class MainActivity extends Activity {
                 String color = u.getQueryParameter("color");
                 String look = u.getQueryParameter("look");
                 String slider = u.getQueryParameter("slider");
+                String photo = u.getQueryParameter("photo");
+                String about = u.getQueryParameter("photos");
+                String route = u.getQueryParameter("route");
+                boolean video = "1".equals(u.getQueryParameter("video"));
+                boolean buzz = u.getQueryParameter("buzz") != null;
                 ui.post(() -> {
+                    if (about != null) onPhotos(about);
+                    if (photo != null) openPhoto(photo, video);
+                    if (route != null) onRoute(route, u.getQueryParameter("kind"), u.getQueryParameter("id"));
+                    if (buzz) root.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                     onHint(back, icons, awake, color);
                     if (look != null) onLook(look);
                     if (slider != null) onSlider(slider);
                 });
                 return AssetSite.status(204, "No Content");
             }
-            return site.answer(request);
+            WebResourceResponse mine = AssetSite.isOurs(u) ? data(u) : null;
+            return mine != null ? mine : site.answer(request);
         }
 
         @Override
@@ -468,6 +713,21 @@ public final class MainActivity extends Activity {
         @Override
         public void onGeolocationPermissionsHidePrompt() {
             location.forget();
+        }
+
+        @Override
+        public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback, FileChooserParams wanted) {
+            if (picked != null) picked.onReceiveValue(null);
+            picked = callback;
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*") // Android does not know the type of a .gpx file
+                        .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, wanted.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE), PICK_FILE);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "no window to choose a file", e);
+                picked = null;
+                callback.onReceiveValue(null);
+            }
+            return true;
         }
     }
 

@@ -7,9 +7,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.mvnwr.map3d">
 
-    <!-- Asked for only when the page asks for a position. Both must be asked for together on Android 12 and later. -->
+    <!-- Asked for only when the person presses the position button or starts to record a route. Both must be asked for together on Android 12 and later. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!-- For the heat map of the person's own photos: the position that the camera has written into each file. Nothing leaves the phone. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+
+    <!-- For recording a route while the screen is off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -47,5 +60,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".RouteService"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:stopWithTask="false" />
+
+        <provider
+            android:name=".ShareProvider"
+            android:authorities="org.mvnwr.map3d.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

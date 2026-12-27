@@ -9,6 +9,8 @@ import { show, close, goBack, covered, sheetOpen, sheetKey, whenSheetChanges, se
 import { makeViews } from './views.js';
 import { fly, flying, stopFlight, pauseFlight, redrawFlight } from './flight.js';
 import { openWater, closeWater, waterOpen, repaintWater } from './water.js';
+import { startPhotos, photosSwitched, photosAt, photosPage, viewerOpen, closeViewer } from './photos.js';
+import { startMine, minePage, addNote, openNote, openRoute, recording } from './mine.js';
 import { along, circle, inside, measure, metres } from './geo.js';
 import { COVER_RIVER } from './cover-river.js';
 
@@ -19,7 +21,7 @@ const NEAREST = 19, FARTHEST = 8.2, STEEPEST = 78;
 let map, data, views;
 const settings = {
   ground: 'map', rise: 2.5, look: 'auto',
-  show: { units: true, approved: false, hunting: false, trails: true, places: true, parks: true, roads: true, buildings: true, names: true },
+  show: { units: true, approved: false, hunting: false, trails: true, places: true, parks: true, roads: true, buildings: true, names: true, photos: false, notes: true, routes: true },
 };
 
 /** The whole valley: away from the viewer on an upright screen, from left to right on one that is wider than high. */
@@ -131,6 +133,8 @@ async function start(kept) {
   if (isDark() !== began) repaint(isDark());                                        // it has changed since the style was made
   connect();
   watchSpeed();
+  startPhotos(map, app);
+  startMine(map, app, nameOf);
   $('cover').classList.add('gone');
   setTimeout(() => $('cover').remove(), 900);
   if (view) return;
@@ -203,9 +207,12 @@ function rebuildGround() {
   }
 }
 
+let beyond = [];                                                                    // room around a route of the person's own that lies outside of this map
+/** Does the map reach this place? */
+const reaches = at => AREA.some(([w, s, e, n]) => at[0] > w - 0.05 && at[0] < e + 0.05 && at[1] > s - 0.04 && at[1] < n + 0.04);
 function keepInside(at, zoom) {
   let best = null, off = Infinity;
-  for (const [w, s, e, n] of AREA) {
+  for (const [w, s, e, n] of [...AREA, ...beyond]) {
     const p = [clamp(at.lng, w, e), clamp(at.lat, s, n)], d = Math.hypot((p[0] - at.lng) * 0.71, p[1] - at.lat);
     if (d < off) [best, off] = [p, d];
   }
@@ -230,16 +237,19 @@ const app = {
   has: theme => finest(theme) > 0,
 
   padding() {
-    const c = covered(), panel = !sheetOpen() && openPanel();
-    if (!wide()) return { top: 60, right: sheetOpen() ? 58 : 0, bottom: Math.max(c.bottom, panel ? panel.offsetHeight : 0), left: 0 };
+    const c = covered(), panel = !sheetOpen() && openPanel(), bar = $('recorder').hidden ? 0 : $('recorder').offsetHeight + 8;
+    if (!wide()) return { top: 60, right: sheetOpen() ? 58 : 0, bottom: Math.max(c.bottom + (sheetOpen() ? 0 : bar), panel ? panel.offsetHeight : 0), left: 0 };
     const beside = panel && innerHeight <= 480 ? panel.offsetLeft + panel.offsetWidth : 0;       // on a phone held sideways the panel stands at the left
     return { top: 0, right: 0, bottom: 0, left: Math.max(c.left, beside) };
   },
 
   /** Hide or show the buttons that would lie under an open panel. */
   arrange() {
-    const panel = openPanel(), free = app.padding(), message = $('note').style;
+    const panel = openPanel();
     $('dock').hidden = Boolean(panel) || (sheetOpen() && !(wide() && innerWidth > 1000));
+    $('recorder').hidden = !recording() || Boolean(panel) || (sheetOpen() && !wide());
+    document.body.classList.toggle('records', !$('recorder').hidden);
+    const free = app.padding(), message = $('note').style;
     document.body.classList.toggle('beside', sheetOpen() && wide());
     document.body.classList.toggle('covered', sheetOpen() && !wide());
     // messages stand above the sheet or the panel, or beside them
@@ -255,7 +265,7 @@ const app = {
     }
     document.querySelector('.tools').hidden = !$('player').hidden;
     if (IN_ANDROID_APP) requestAnimationFrame(() => tellSlider(sheetOpen() && !wide() ? null : panel));
-    for (const id of ['nav-places', 'nav-layers']) $(id).setAttribute('aria-expanded', String(sheetOpen() && sheetKey() === id.slice(4)));
+    for (const id of ['nav-places', 'nav-mine', 'nav-layers']) $(id).setAttribute('aria-expanded', String(sheetOpen() && sheetKey() === id.slice(4)));
   },
 
   async setGround(kind) {
@@ -277,6 +287,10 @@ const app = {
   setShown(key, on) {
     settings.show[key] = on;
     applyShown(key);
+    if (key === 'photos') {
+      seeThrough();
+      photosSwitched(on);
+    }
     remember();
   },
   setRise(v) {
@@ -287,6 +301,15 @@ const app = {
 
   openPlaces(search) { show(views.placesPage({ search }), { fresh: true }); },
   openLayers() { show(views.layersPage(), { fresh: true }); },
+  openMine() { show(minePage(views.row), { fresh: true }); },
+  profile: t => views.profile(t),
+  reaches,
+  /** Lets the camera go to a route that lies outside of this map: only its line can be seen there. */
+  goBeyond(points) {
+    const x = points.map(p => p[0]), y = points.map(p => p[1]);
+    beyond = [[Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)]];
+  },
+  remember: () => remember(),
   openAbout(topic) { show(views.aboutPage(topic)); },
   // `stay` is the point that a finger has touched on a map that is close to the ground already: the view does not move out then
   openUnit(id, fresh, stay) {
@@ -304,6 +327,7 @@ const app = {
   /** A town, lake, creek or park: it has a name on the map, but no card. With `sign` it gets a pin with its name. */
   lookAtName(at, zoom, sign) {
     close();
+    follows = false;
     app.pick(sign ? { type: 'Feature', properties: { kind: 'place', n: sign }, geometry: { type: 'Point', coordinates: at } } : null);
     const bearing = map.getBearing(), pitch = tilted(60);
     go(() => {                                                                      // a place beyond the edge of the map comes into view from farther away
@@ -314,9 +338,13 @@ const app = {
 
   lookAtValley() {
     close();
+    follows = false;
+    if (beyond.length && !reaches([map.getCenter().lng, map.getCenter().lat])) map.jumpTo(valley());      // not across the empty land between
+    beyond = [];
     go(valley);
   },
   lookAtUnit(u, stay) {
+    follows = false;
     app.pick({ type: 'Feature', properties: { kind: 'unit' }, geometry: outline(shapeOf(u.id)) });
     if (stay) app.rest(stay);
     else go(() => frame(u.frame, tilted(58)));
@@ -328,15 +356,30 @@ const app = {
     note('Hunting is open to the public in the ' + (isDark() ? 'brown-orange areas. Dark yellow' : 'orange areas. Pale yellow') + ' is for special hunts only. The Layers page hides these colors again', 9000);
   },
   lookAtTrail(t, stay) {
+    follows = false;
     app.pick(trailLines(t));
     if (stay) app.rest(stay);
     else go(() => frame(t.frame, tilted(56)));
   },
   lookAtPlace(p, stay) {
+    follows = false;
     app.pick({ type: 'Feature', properties: { kind: 'place' }, geometry: { type: 'Point', coordinates: p.at } });
     const view = { center: p.at, zoom: Math.max(14.3, stay ? map.getZoom() : Math.min(15.5, map.getZoom())), pitch: tilted(62), bearing: map.getBearing() };
     go(() => view);
   },
+  lookAtNote(n) {
+    follows = false;
+    app.pick(null);
+    if (!settings.show.notes) app.setShown('notes', true);
+    if (map.getZoom() > 13.5 && metres(n.at, [map.getCenter().lng, map.getCenter().lat]) < 4000) app.rest(n.at);
+    else go(() => ({ center: n.at, zoom: 14.6, pitch: tilted(60), bearing: map.getBearing() }));
+  },
+  /** While a route is recorded the map moves along with the person, until a finger moves it. */
+  followMe() {
+    if (watch === null) locate();
+    follows = true;
+  },
+  stopFollowing() { follows = false; },
   /** Brings a point into the free part of the screen and changes nothing else. */
   rest(center) {
     spin = 0;
@@ -379,6 +422,7 @@ const app = {
 
   flyRiver(from = 0) {
     spin = 0;
+    follows = false;
     aim = null;
     close();
     closeWater();
@@ -400,6 +444,7 @@ const app = {
   },
   walkTrail(t) {
     spin = 0;
+    follows = false;
     aim = null;
     close();
     closeWater();
@@ -449,7 +494,8 @@ function frame(f, pitch) {
   const tall = (upright ? f.long : f.across) * 1.12, broad = (upright ? f.across : f.long) * 1.18;
   const scale = Math.max(tall / (h * (pitch ? 1.25 : 1)), broad / (w * 0.86));                    // metres in one pixel; leaning the view makes room
   const zoom = Math.log2(78271.517 * Math.cos(f.at[1] * Math.PI / 180) / scale);
-  return { center: f.at, zoom: clamp(zoom, 9, 15.4), pitch, bearing: upright ? f.turn : f.turn - 90 };
+  const bearing = upright ? f.turn : f.turn - 90;
+  return { center: f.at, zoom: clamp(zoom, 9, 15.4), pitch, bearing: f.own ? ((bearing + 90) % 180 + 180) % 180 - 90 : bearing };      // a route of the person's own is never shown with south at the top
 }
 
 let aim = null, arrival = 0;                                                        // makes the view that the camera was sent to, null once a finger has moved the map; and when the camera gets there
@@ -524,6 +570,11 @@ function applyGround() {
   map.setPaintProperty('hunting-fill', 'fill-opacity', photo ? 0.55 : 0.92);
   document.body.classList.toggle('photo', photo);
   tint();
+  seeThrough();
+}
+/** With the heat map on, the houses let it show through. */
+function seeThrough() {
+  map.setPaintProperty('buildings', 'fill-extrusion-opacity', ['interpolate', ['linear'], ['zoom'], 13, 0, 13.6, settings.show.photos ? 0.22 : 1]);
 }
 
 function applyShown(key) {
@@ -584,6 +635,7 @@ function connect() {
   button('nav-fly', () => app.flyRiver());
   button('nav-water', () => { close(); openWater(map, app); app.fit(); });
   button('nav-layers', () => app.openLayers());
+  button('nav-mine', () => app.openMine());
   button('compass', () => { spin = 0; aim = null; map.easeTo({ bearing: 0, duration: still() ? 0 : 600 }); });
   button('tilt', () => { spin = 0; aim = null; map.easeTo({ pitch: map.getPitch() > 12 ? 0 : 62, duration: still() ? 0 : 700 }); });
   button('zoom-in', () => { spin = 0; aim = null; map.zoomIn({ duration: still() ? 0 : 300 }); });
@@ -601,7 +653,7 @@ function connect() {
   tint(map.getPitch() > 68);
   needle.style.transform = 'rotate(' + -map.getBearing() + 'deg)';
 
-  for (const type of ['dragstart', 'rotatestart', 'pitchstart', 'zoomstart']) map.on(type, e => { if (e.originalEvent) { spin = 0; aim = null; } });
+  for (const type of ['dragstart', 'rotatestart', 'pitchstart', 'zoomstart']) map.on(type, e => { if (e.originalEvent) { spin = 0; aim = null; if (type === 'dragstart') follows = false; } });
   let stopped = false;
   map.getCanvas().addEventListener('pointerdown', () => {
     stopped = spin !== 0;
@@ -616,12 +668,21 @@ function connect() {
   where();
 
   let wait = 0;                                                                    // two quick taps zoom, so a single one waits a moment before it opens a card
-  let touched = 0;
+  let touched = 0, held = -1;
+  map.on('contextmenu', e => {                                                      // a finger that stays on one spot for half a second, or the right button of a mouse
+    if (flying()) return;
+    clearTimeout(wait);
+    held = touched;
+    spin = 0;
+    tell('buzz=1');
+    addNote([e.lngLat.lng, e.lngLat.lat]);
+  });
   map.on('touchstart', e => { touched = e.originalEvent.timeStamp; });
   map.on('click', e => {
     clearTimeout(wait);
     if (stopped) return;                                                            // this tap has only stopped the slow turn
     if (touched > e.originalEvent.timeStamp) return;                                // a busy phone reports the first of two taps after the second has begun
+    if (touched && touched === held) return;                                        // the same touch has just begun a note
     wait = setTimeout(() => tap(e), 300);
   });
   for (const type of ['touchstart', 'zoomstart', 'dragstart']) map.on(type, () => clearTimeout(wait));
@@ -665,6 +726,8 @@ function tap(e) {
   if (flying()) return;
   const { x, y } = e.point, near = r => [[x - r, y - r], [x + r, y + r]];
   const on = ids => ids.filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none');
+  const mine = on(['notes']), written = mine.length ? [...map.queryRenderedFeatures([x, y], { layers: mine }), ...map.queryRenderedFeatures([[x - 13, y - 6], [x + 13, y + 22]], { layers: mine })] : [];
+  if (written.length) return openNote(written[0].properties.id, true);
   const signs = { layers: on(['places', 'landmarks', 'unit-names', 'places-small']) };
   const pins = [...map.queryRenderedFeatures([x, y], signs), ...map.queryRenderedFeatures([[x - 13, y - 6], [x + 13, y + 22]], signs)];      // what is under the finger comes before its neighbors
   if (pins.length) {
@@ -673,6 +736,14 @@ function tap(e) {
     else app.openPlace(f.id, true, true);
     return;
   }
+  const at = [e.lngLat.lng, e.lngLat.lat], taken = settings.show.photos ? photosAt(at) : [];
+  if (taken.length) {
+    app.pick(null);
+    show(photosPage(taken), { fresh: true });
+    return app.rest(at);
+  }
+  const own = settings.show.routes && map.queryRenderedFeatures(near(11), { layers: ['routes'] })[0];
+  if (own) return openRoute(own.properties.id, true, map.getZoom() > 14.5 && e.lngLat);
   const t = map.queryRenderedFeatures(near(11), { layers: on(['trails', 'trails-private']) }).find(f => data.trails.some(k => k.id === f.properties.i));
   if (t) return app.openTrail(t.properties.i, true, map.getZoom() > 14.5 && e.lngLat);
   const p = [e.lngLat.lng, e.lngLat.lat], shape = settings.show.units && data.shapes.find(s => inside(p, s.geometry));
@@ -681,17 +752,34 @@ function tap(e) {
   else app.pick(null);
 }
 
+/** The unit, town or nearest town at a point, for the name of a route. */
+function nameOf(at) {
+  const shape = data.shapes.find(s => inside(at, s.geometry));
+  if (shape) return views.unit(shape.unit).name + ' Unit';
+  const near = data.towns.map(t => [metres(at, t.at), t]).filter(([d, t]) => d < 9000 && t.kind !== 'township').sort((a, b) => a[0] - b[0])[0];
+  return near ? near[1].name : '';
+}
+
 // ---------- position of the phone (only in the Android app; the position never leaves the phone) ----------
-let watch = null, patience = 0;
+let watch = null, patience = 0, follows = false, last = null;                      // follows: the map moves along; last: the newest position
 function locate() {
   const b = $('locate');
   const end = () => {
     navigator.geolocation.clearWatch(watch);
-    watch = null;
+    watch = last = null;
+    follows = false;
     clearTimeout(patience);
     b.setAttribute('aria-pressed', 'false');
     map.getSource('me').setData(empty());
   };
+  if (watch !== null && last) {
+    const p = map.project(last), free = app.padding(), off = Math.hypot(p.x - (free.left + innerWidth - free.right) / 2, p.y - (free.top + innerHeight - free.bottom) / 2);
+    if (off > 60 && !flying()) {                                                    // the map has been moved away: the button brings it back to the person
+      follows = recording();
+      go(() => ({ center: last, zoom: Math.max(14.4, map.getZoom()), pitch: map.getPitch(), bearing: map.getBearing() }));
+      return;
+    }
+  }
   if (watch !== null) return end();
   const card = sheetKey();
   let there = null, said = false, exact = false;                                  // the phone may know the position only roughly at first, or always
@@ -710,6 +798,13 @@ function locate() {
       map.getSource('me').setData({ type: 'FeatureCollection', features: [
         { type: 'Feature', properties: {}, geometry: circle(at, off) },
         ...(rough ? [] : [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: at } }])] });
+    }
+    if (!rough) {
+      last = at;
+      if (follows && exact && !sheetOpen() && !flying() && !map.isMoving()) {
+        const p = map.project(at), free = app.padding(), off = Math.hypot(p.x - (free.left + innerWidth - free.right) / 2, p.y - (free.top + innerHeight - free.bottom) / 2);
+        if (off > 40) { aim = null; map.easeTo({ center: at, padding: free, duration: still() ? 0 : 900 }); }
+      }
     }
     if (exact || (rough && said)) return;
     said = true;
@@ -750,6 +845,7 @@ function nearestUnit(at) {
 
 // The Android app asks this when the back button is pressed: true means that something was closed.
 window.appBack = () => {
+  if (viewerOpen()) { closeViewer(); return true; }
   if (sheetOpen()) { goBack(); return true; }
   if (flying()) { stopFlight(); return true; }
   if (waterOpen()) { closeWater(); return true; }

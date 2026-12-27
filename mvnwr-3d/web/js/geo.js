@@ -73,3 +73,39 @@ export function circle(centre, radius) {
   }
   return { type: 'Polygon', coordinates: [ring] };
 }
+
+/** Fewer points for the same way: none that stays within `off` metres of the line between its neighbours. */
+export function simplify(points, off) {
+  if (points.length < 3) return points;
+  const keep = new Uint8Array(points.length), k = Math.cos(points[0][1] * RAD) * 111195, stack = [[0, points.length - 1]];
+  keep[0] = keep[points.length - 1] = 1;
+  while (stack.length) {
+    const [a, b] = stack.pop(), dx = (points[b][0] - points[a][0]) * k, dy = (points[b][1] - points[a][1]) * 111195, l = dx * dx + dy * dy;
+    let far = off, at = -1;
+    for (let i = a + 1; i < b; i++) {
+      const x = (points[i][0] - points[a][0]) * k, y = (points[i][1] - points[a][1]) * 111195, t = l ? Math.min(1, Math.max(0, (x * dx + y * dy) / l)) : 0, d = Math.hypot(x - t * dx, y - t * dy);
+      if (d > far) [far, at] = [d, i];
+    }
+    if (at > 0) {
+      keep[at] = 1;
+      stack.push([a, at], [at, b]);
+    }
+  }
+  return points.filter((_, i) => keep[i]);
+}
+
+/** Middle, direction, length and width of a cloud of points, for a camera that shows all of it (see frame() in app.js). */
+export function frameOf(points) {
+  const n = points.length, mx = points.reduce((s, p) => s + p[0], 0) / n, my = points.reduce((s, p) => s + p[1], 0) / n, k = Math.cos(my * RAD) * 111195;
+  let xx = 0, yy = 0, xy = 0;
+  const q = points.map(p => [(p[0] - mx) * k, (p[1] - my) * 111195]);
+  for (const [x, y] of q) { xx += x * x; yy += y * y; xy += x * y; }
+  const a = Math.atan2(2 * xy, xx - yy) / 2, c = Math.cos(a), s = Math.sin(a);     // the main direction, counted from east
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const [x, y] of q) {
+    const u = x * c + y * s, v = y * c - x * s;
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+  return { at: [mx + (um * c - vm * s) / k, my + (um * s + vm * c) / 111195], turn: 90 - a / RAD, own: true, long: Math.max(220, u1 - u0), across: Math.max(120, v1 - v0) };
+}

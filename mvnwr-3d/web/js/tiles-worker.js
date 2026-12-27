@@ -37,6 +37,13 @@ self.onmessage = ({ data: m }) => {
   } else if (m.type === 'cancel') {
     jobs.delete(m.id);
     letGo();
+  } else if (m.type === 'heat') {
+    takePhotos(m.photos);
+    self.postMessage({ type: 'heat' });
+  } else if (m.type === 'glow') {
+    view = m.view;
+  } else if (m.type === 'heights') {
+    heights(m.at).then(h => self.postMessage({ type: 'heights', id: m.id, h }, [h.buffer]), e => self.postMessage({ type: 'heights', id: m.id, error: String(e && e.message || e) }));
   } else if (m.type === 'preload') {
     Promise.all(m.packs.map(name => pack(name, n => self.postMessage({ type: 'progress', bytes: n }))))
       .then(() => self.postMessage({ type: 'preloaded' }), e => self.postMessage({ type: 'preloaded', error: String(e) }));
@@ -225,6 +232,7 @@ async function make(theme, z, x, y) {
   if (theme === 'dem') return ground(z, x, y);
   if (theme === 'rem') return aboveRiver(z, x, y);
   if (theme === 'relief') return relief(z, x, y);
+  if (theme === 'heat') return heat(z, x, y);
   return photo(theme, z, x, y);
 }
 
@@ -394,4 +402,177 @@ function blank(rgba) {
   const im = new ImageData(SIZE, SIZE);
   for (let i = 0; i < im.data.length; i += 4) im.data.set(rgba, i);
   return createImageBitmap(im, EXACT);
+}
+
+/** Metres above sea level at a list of points [longitude, latitude, ...]; NaN outside the ground model. */
+async function heights(at) {
+  const out = new Float32Array(at.length / 2).fill(NaN), tiles = new Map(), Z = 14, n = 2 ** Z;
+  for (let i = 0; i < out.length; i++) {
+    const s = Math.sin(at[2 * i + 1] * Math.PI / 180), u = (at[2 * i] + 180) / 360 * n, v = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+    const key = Math.floor(u) + '/' + Math.floor(v);
+    if (!tiles.has(key)) tiles.set(key, []);
+    tiles.get(key).push([i, (u % 1) * SIZE - 0.5, (v % 1) * SIZE - 0.5]);
+  }
+  for (const [key, list] of tiles) {
+    const [x, y] = key.split('/').map(Number), t = nearest('dem', Z, x, y);
+    if (!t || t.d > 4) continue;
+    await Promise.all([...sources('dem', Z, x, y)].map(name => pack(name, () => {})));      // with a listener: wanted, although no tile of the map needs it
+    const h = await numbers('dem', Z, x, y, HEIGHT);
+    for (const [i, a, b] of list) {
+      const c = Math.min(SIZE - 2, Math.max(0, Math.floor(a))), r = Math.min(SIZE - 2, Math.max(0, Math.floor(b))), fx = Math.min(1, Math.max(0, a - c)), fy = Math.min(1, Math.max(0, b - r)), o = r * SIZE + c;
+      out[i] = ((h[o] * (1 - fx) + h[o + 1] * fx) * (1 - fy) + (h[o + SIZE] * (1 - fx) + h[o + SIZE + 1] * fx) * fy) / 4 + 100;
+    }
+  }
+  return out;
+}
+
+// ---------- heat map of the person's own photos ----------
+
+const CELLS = 4096;                              // the photos are sorted into the squares of zoom level 12
+let view = 0;                                    // the zoom level of the whole map: in a tilted view the far tiles are coarser than the near ones, and the glow must not change from one to the next
+let photos = null;                               // { n, x, y (0 to 1 over the whole world), first: square -> [from, to], top: zoom -> highest density }
+
+function takePhotos(at) {
+  const n = at.length / 2;
+  if (!n) {
+    photos = null;
+    return;
+  }
+  const X = new Float64Array(n), Y = new Float64Array(n), key = new Uint32Array(n), order = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    const s = Math.min(0.9999, Math.max(-0.9999, Math.sin(at[2 * i + 1] * Math.PI / 180)));
+    X[i] = (at[2 * i] + 180) / 360;
+    Y[i] = 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+    key[i] = Math.min(CELLS - 1, Math.floor(Y[i] * CELLS)) * CELLS + Math.min(CELLS - 1, Math.floor(X[i] * CELLS));
+    order[i] = i;
+  }
+  order.sort((a, b) => key[a] - key[b]);
+  const x = new Float64Array(n), y = new Float64Array(n), first = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = key[order[i]], f = first.get(k);
+    x[i] = X[order[i]];
+    y[i] = Y[order[i]];
+    if (f) f[1] = i + 1;
+    else first.set(k, [i, i + 1]);
+  }
+  photos = { n, x, y, first, top: new Map() };
+}
+
+const metresPerPoint = (z, y) => 40075017 / Math.cosh(Math.PI * (1 - 2 * y)) / (SIZE * 2 ** z);
+
+/** How many metres the glow of one photo reaches: 8 points of the screen, but at least the 6 metres by which a phone can be wrong. */
+const spread = y => Math.max(6, 8 * metresPerPoint(view, y));
+
+/** The highest density anywhere: everything is coloured in relation to it, so that the colours mean the same in every tile. */
+function highest() {
+  let top = photos.top.get(view);
+  if (top) return top;
+  const count = new Map();
+  top = 1;
+  for (let i = 0; i < photos.n; i++) {
+    const y = photos.y[i], k = SIZE * 2 ** view * metresPerPoint(view, y) / (1.4 * spread(y)), id = Math.floor(photos.x[i] * k) * 134217728 + Math.floor(y * k), c = (count.get(id) || 0) + 1;
+    count.set(id, c);
+    if (c > top) top = c;
+  }
+  photos.top.set(view, top);
+  return top;
+}
+
+// from few photos (violet) to many (light yellow); the last number says how much of the map below it covers
+const RAMP = [[0, 96, 44, 190, 0], [0.03, 96, 44, 190, 0.3], [0.1, 112, 40, 196, 0.62], [0.28, 178, 38, 166, 0.76], [0.48, 228, 66, 108, 0.83], [0.68, 248, 126, 58, 0.88], [0.86, 254, 190, 58, 0.92], [1, 255, 247, 176, 0.95]];
+let ramp = null;
+function colours() {
+  if (ramp) return ramp;
+  ramp = new Uint8ClampedArray(1024 * 4);
+  for (let i = 0, k = 0; i < 1024; i++) {
+    const t = i / 1023;
+    while (k < RAMP.length - 2 && t > RAMP[k + 1][0]) k++;
+    const a = RAMP[k], b = RAMP[k + 1], f = (t - a[0]) / (b[0] - a[0]);
+    for (let c = 0; c < 4; c++) ramp[i * 4 + c] = (a[c + 1] + (b[c + 1] - a[c + 1]) * f) * (c === 3 ? 255 : 1);
+  }
+  return ramp;
+}
+
+const nothing = () => createImageBitmap(new ImageData(2, 2));                        // see-through
+
+function heat(z, x, y) {
+  if (!photos || !view) return nothing();
+  const k = 2 ** z, middle = (y + 0.5) / k, sigma = spread(middle) / metresPerPoint(z, middle), step = Math.max(1, sigma / 3.4), s = sigma / step;      // counted on a coarser grid, which the blur hides
+  const top = highest(), reach = Math.ceil(s * Math.sqrt(2 * Math.log(12 * top))), M = reach + 2;                 // as far as the glow of the densest spot can be seen, so that it is round and not cut off
+  const G = Math.ceil(SIZE / step) + 1, W = G + 2 * M, edge = (M * step + 2) / SIZE, a = new Float32Array(W * W), near = [];
+  const X0 = (x - edge) / k, X1 = (x + 1 + edge) / k, Y0 = (y - edge) / k, Y1 = (y + 1 + edge) / k;
+  let found = 0;
+  const put = (from, to) => {
+    for (let i = from; i < to; i++) {
+      const px = photos.x[i], py = photos.y[i];
+      if (px < X0 || px >= X1 || py < Y0 || py >= Y1) continue;
+      const u = (px * k - x) * SIZE / step + M, v = (py * k - y) * SIZE / step + M, c = Math.floor(u), r = Math.floor(v), fx = u - c, fy = v - r;
+      if (c < 0 || r < 0 || c > W - 2 || r > W - 2) continue;
+      const o = r * W + c;
+      a[o] += (1 - fx) * (1 - fy);
+      a[o + 1] += fx * (1 - fy);
+      a[o + W] += (1 - fx) * fy;
+      a[o + W + 1] += fx * fy;
+      found++;
+      if (view >= 17) near.push((px * k - x) * SIZE, (py * k - y) * SIZE);
+    }
+  };
+  const c0 = Math.floor(X0 * CELLS), c1 = Math.floor(X1 * CELLS), r0 = Math.floor(Y0 * CELLS), r1 = Math.floor(Y1 * CELLS);
+  if ((c1 - c0 + 1) * (r1 - r0 + 1) > photos.first.size) {
+    put(0, photos.n);
+  } else {
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        const f = photos.first.get(r * CELLS + c);
+        if (f) put(f[0], f[1]);
+      }
+    }
+  }
+  if (!found) return nothing();
+
+  const bell = new Float32Array(reach + 1), b = new Float32Array(W * W);
+  for (let i = 0; i <= reach; i++) bell[i] = Math.exp(-i * i / (2 * s * s));
+  for (let r = 0; r < W; r++) {                    // sideways, then up and down
+    for (let c = 0; c < W; c++) {
+      const v = a[r * W + c];
+      if (v) for (let i = Math.max(-reach, -c), e = Math.min(reach, W - 1 - c); i <= e; i++) b[r * W + c + i] += v * bell[i < 0 ? -i : i];
+    }
+  }
+  a.fill(0);
+  for (let r = 0; r < W; r++) {
+    for (let i = Math.max(-reach, -r), e = Math.min(reach, W - 1 - r); i <= e; i++) {
+      const w = bell[i < 0 ? -i : i], from = r * W, to = (r + i) * W;
+      for (let c = M - 1; c < W - M + 1; c++) a[to + c] += b[from + c] * w;
+    }
+  }
+  const scale = 1023 / Math.log1p(Math.max(3, top));                         // on a scale of logarithms one single photo still shows, and a thousand do not drown the rest
+  for (let i = 0; i < a.length; i++) a[i] = a[i] > 0 ? Math.log1p(a[i]) * scale : 0;
+
+  const im = new ImageData(SIZE, SIZE), p = im.data, ink = colours();
+  for (let r = 0, o = 0; r < SIZE; r++) {
+    const v = (r + 0.5) / step + M, q = Math.floor(v), fy = v - q;
+    for (let c = 0; c < SIZE; c++, o += 4) {
+      const u = (c + 0.5) / step + M, i = Math.floor(u), fx = u - i, n = q * W + i;
+      const t = Math.min(1023, ((a[n] * (1 - fx) + a[n + 1] * fx) * (1 - fy) + (a[n + W] * (1 - fx) + a[n + W + 1] * fx) * fy) | 0) * 4;
+      p[o] = ink[t]; p[o + 1] = ink[t + 1]; p[o + 2] = ink[t + 2]; p[o + 3] = ink[t + 3];
+    }
+  }
+  const dot = 3 * 2 ** (z - view);
+  if (view < 17 || dot < 0.7) return createImageBitmap(im);
+
+  // close to the ground every photo gets a dot of its own
+  const big = SIZE * 2, d = new OffscreenCanvas(big, big), g = d.getContext('2d'), small = new OffscreenCanvas(SIZE, SIZE);
+  small.getContext('2d').putImageData(im, 0, 0);
+  g.drawImage(small, 0, 0, big, big);
+  g.fillStyle = '#5A1FA8';
+  g.strokeStyle = '#FFFFFF';
+  g.lineWidth = 0.85 * dot;
+  for (let i = 0; i < near.length; i += 2) {
+    if (Math.min(near[i], near[i + 1]) < -2 * dot || Math.max(near[i], near[i + 1]) > SIZE + 2 * dot) continue;
+    g.beginPath();
+    g.arc(near[i] * 2, near[i + 1] * 2, 2 * dot, 0, 7);
+    g.fill();
+    g.stroke();
+  }
+  return d.transferToImageBitmap();
 }

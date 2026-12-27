@@ -4,11 +4,14 @@ import { ICON } from './signs.js';
 import { makeSearch } from './search.js';
 import { metres } from './geo.js';
 import { setLevel } from './sheet.js';
+import { photosPart } from './photos.js';
+import { myNotes, myRoutes, noteRow, routeRow, whenMineChanges } from './mine.js';
 
 export const KIND = {
   visitor_center: 'Visitor center', trailhead: 'Parking and trailhead', entrance: 'Trail entrance, no parking', boat_launch: 'Boat launch', overlook: 'Overlook', fishing: 'Fishing spot',
   historic: 'Historic place', restroom: 'Restroom', kiosk: 'Information board', picnic: 'Picnic place', park: 'Park', nature: 'Nature center or garden', natural: 'Natural feature', landmark: 'Landmark',
 };
+const IN_APP = /MVNWRApp\//.test(navigator.userAgent);
 const ABOUT = 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5.5M12 7.6v.1';
 const TONE = { boat_launch: 'water', fishing: 'water', historic: 'old', landmark: 'old', visitor_center: 'house' };
 const LAND = [
@@ -73,9 +76,12 @@ export function makeViews(app) {
       if (kind === 'water') other(name, 'water', ICON.water, 'water', at, 13.4, () => (/Marsh|Slough|Swamp/.test(name) ? 'Marsh' : /Lake/.test(name) ? 'Lake' : /Pond/.test(name) ? 'Pond' : 'Water') + ', near ' + near(at));
     }
     for (const s of data.streams) other(s.name, 'stream creek river', ICON.water, 'water', s.at, 13, () => 'Stream, near ' + near(s.at), true);
+    for (const n of myNotes()) list.push({ name: n.name || 'Note', kind: 'my note', says: [n.text], go: () => noteRow(n, row) });
+    for (const r of myRoutes()) list.push({ name: r.name, kind: 'my route', go: () => routeRow(r, row) });
     return list;
   }
   let search = null;
+  whenMineChanges(() => { search = null; });
   const MOST = 80;
   function find(words) {
     search = search || makeSearch(entries());
@@ -206,7 +212,7 @@ export function makeViews(app) {
   /** Height along the trail; sliding a finger over it moves a marker on the map. */
   function profile(t) {
     const W = 340, H = 140, L = 46, R = 4, T = 14, B = 24, up = t.up, n = up.length, long = t.pathMiles || t.miles;
-    const lo = Math.min(...up), hi = Math.max(...up), step = [10, 20, 25, 50, 100, 200].find(s => Math.max(hi - lo, 30) / s <= 3.4);
+    const lo = Math.min(...up), hi = Math.max(...up), step = [10, 20, 25, 50, 100, 200, 500, 1000, 2000, 5000, 10000].find(s => Math.max(hi - lo, 30) / s <= 3.4);
     const low = Math.floor(lo / step) * step, high = Math.max(low + 2 * step, Math.ceil(hi / step) * step);
     const x = i => L + i / (n - 1) * (W - L - R), y = v => T + (high - v) / (high - low) * (H - T - B);
     const path = up.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
@@ -305,7 +311,8 @@ export function makeViews(app) {
         range.addEventListener('pointerdown', () => { before = s.rise; });
         range.addEventListener('pointercancel', () => { range.value = before; range.oninput(); });
         words(s.rise);
-        return el('div', {}, choice, el('h3', {}, 'Colors'), looks, el('h3', {}, 'On the map'),
+        return el('div', {}, choice, el('h3', {}, 'My own'), photosPart(), flip('notes', 'My notes'), flip('routes', 'My routes'),
+          el('h3', {}, 'Colors'), looks, el('h3', {}, 'On the map'),
           flip('units', 'Refuge land', 'all 13 units'), flip('approved', 'Approved boundary', 'land the refuge is allowed to buy from willing owners; most of it is private'),
           flip('hunting', 'Hunting areas', el('span', { class: 'legend' }, [['--hunt-open', 'open to the public'], ['--hunt-special', 'special hunts only']].map(([color, name]) => el('span', {}, el('i', { style: 'background:var(' + color + ')' }), name)))),
           flip('trails', 'Trails'), flip('places', 'Parking, visitor centers and sights'), flip('parks', 'State and regional parks'), flip('roads', 'Roads and railroads'), flip('buildings', 'Buildings', 'on the drawn map, at their real height'), flip('names', 'Names of towns, lakes and streams'),
@@ -330,13 +337,19 @@ export function makeViews(app) {
           el('p', {}, 'High water, hunting seasons and repairs can close places at any time. Look at the refuge’s ', el('a', { href: r.url.replace(/\/$/, '') + '/trails', target: '_blank', rel: 'noopener' }, 'page about its trails'), ' or call ', el('a', { href: 'tel:+1' + r.phone.replace(/\D/g, '') }, r.phone), ' before you go.')),
         section('Closings and work', notices()),
         section('Rules', el('dl', { class: 'rules' }, r.rules.map(([name, words]) => { const dt = el('dt', { tabindex: name === topic ? -1 : null }, name); if (name === topic) rule = dt; return [dt, el('dd', {}, words)]; }))),
+        section('Your photos, notes and routes', ...(IN_APP ? [
+          el('p', {}, 'They stay on this phone. The app has no access to the internet, and nothing of yours goes into a cloud backup.'),
+          el('p', {}, 'For the heat map the app reads the position and the time that the camera has written into each photo and video. It changes nothing in them.'),
+          el('p', {}, 'Notes and routes are deleted together with the app. So save them as a file from time to time: My map, at the bottom of the page.'),
+          el('p', {}, 'The length of a route comes from the satellites. Under dense trees, beside steep slopes and between high buildings it can be a few percent too long or too short.')]
+          : [el('p', {}, 'They stay in this browser and are not sent anywhere. Notes and routes are lost when the data of this page is deleted, so save them as a file from time to time: My map, at the bottom of the page.')])),
         section('About this map', ...data.about.slice(1).map(t => el('p', {}, t))),
         section('Where the information comes from', lines(data.credits)),
         sources(r.src)),
     };
   }
 
-  return { placesPage, unitPage, trailPage, placePage, layersPage, aboutPage, unit, trail, spot };
+  return { placesPage, unitPage, trailPage, placePage, layersPage, aboutPage, unit, trail, spot, row, profile };
 }
 
 /** 2026-12-01 as December 1, 2026 */

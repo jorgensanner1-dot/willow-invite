@@ -13,6 +13,9 @@ This is an unofficial map. It was not made or approved by the U.S. Fish and Wild
 | Where | a private page on claude.ai; its owner has the link | a file of about 210 MB; GitHub does not take files of that size, so it is not in this repository, but it can be built from it (see below) |
 | Needs | an internet connection and a current browser | Android 8 or newer; no connection after it is installed |
 | Shows where you are standing | no, the page's host does not allow it | yes, with the round button at the right; the position never leaves the phone |
+| Heat map of your own photos | from the copy that Google Photos makes for download | from the photos on the phone, and from that copy |
+| Notes on places, routes from GPX files | yes, kept in the browser | yes, kept on the phone |
+| Records your routes | no | yes, also while the screen is off |
 | Who can open it | only its owner, until the owner shares it | anyone who has the file |
 
 ### Installing the Android app
@@ -29,7 +32,11 @@ About 450 MB must be free; the downloaded file can be deleted afterwards. Two th
   install the app, and switch it on again; the same for later versions.
 - Google Play Protect may say that it has never seen this app and offer to scan it. Let it scan, then install.
 
-The app has no permission to use the internet. It asks for the location only when the position button is pressed.
+The app has no permission to use the internet. It asks for the location only when the position button is pressed or a route is
+recorded, for the photos only when the heat map is switched on, and for messages only when a route is recorded (Android shows the
+distance and the time in one as long as the recording runs).
+
+A new version is installed over the old one in the same way; settings, notes and routes stay.
 
 From 2027 on, Google asks for one more step before an app from a maker who is not registered with Google can be installed or
 updated this way: a setting under *Developer options* that takes 24 hours to become active
@@ -43,6 +50,10 @@ updated this way: a setting under *Developer options* that takes 24 hours to bec
 - shows 100,000 buildings at their real height, and ground heights measured every 3.4 meters near the refuge
 - light and dark colors, or the same as the phone
 - has a card for each of the 13 refuge units, 30 trails and 96 places: what to see, hours, parking, rules, what is closed, with sources
+- lays a heat map of all your photos over any of these maps; a tap on a colored spot shows the photos that were taken there
+- keeps notes on places: hold a finger on the map where the note belongs
+- records walks, runs, hikes and bicycle rides with distance, time, pace and height, shows them mile by mile, and lets you watch them in 3D;
+  reads and writes GPX files, the format of OsmAnd and most other map apps
 - finds units, trails, places, towns, lakes, creeks, parks, animals, activities and rules by name
 - flies along the 68 miles of river from Henderson to Fort Snelling, and walks along each trail with a drawing of its ups and downs
 - raises the river by up to 24 feet above its level on this map (the level of May 2022, when the ground was measured), with marks for the start of
@@ -89,7 +100,7 @@ A pack is a JSON file with one map tile per line: its place `zoom/x/y` and its c
    `build/fine/pits.py <folder>/rem` keeps the high water out of two dry gravel pits.
 6. `build/app_data.py <layers> <facts.json> <height grid> web/data` makes the cards, labels, borders and trail profiles.
 7. `build/pack.py <folder> web/data` puts all tiles into JSON packs, because the web host accepts only common file types.
-8. `android/build.sh web minnesota-valley-3d.apk` makes the Android file. A new version needs a higher `VERSION_CODE` (1 and 2 are used)
+8. `android/build.sh web minnesota-valley-3d.apk` makes the Android file. A new version needs a higher `VERSION_CODE` (1, 2 and 3 are used)
    and the same signing key, or phones refuse it as an update. The key is not in this repository; the owner of the app has it as
    two files, `release.p12` and `password`, which belong into `android/keys/`.
 

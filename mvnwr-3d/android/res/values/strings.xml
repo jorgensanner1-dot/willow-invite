@@ -20,4 +20,20 @@
     <string name="web_view_old_text">The map needs a newer version of the part of Android that shows web pages (Android System WebView). This phone has version %1$d. The map needs version %2$d or newer. The update is free in the Play Store.</string>
     <string name="open_play_store">Open the Play Store</string>
     <string name="try_anyway">Try anyway</string>
+
+    <!-- Recording a route -->
+    <string name="route_channel">Recording a route</string>
+    <string name="route_running">Your route is being recorded</string>
+    <string name="route_paused">Your route is paused</string>
+    <string name="route_words">%1$s miles, %2$s</string>
+    <plurals name="route_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="route_location_off">Location is turned off on this phone, so the route has stopped growing</string>
+    <string name="route_pause">Pause</string>
+    <string name="route_resume">Go on</string>
+
+    <string name="saved">The file is saved</string>
+    <string name="not_saved">The file could not be saved there. Please choose another place</string>
 </resources>
