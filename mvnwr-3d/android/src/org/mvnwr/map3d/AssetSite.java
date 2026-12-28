@@ -12,6 +12,8 @@ import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -38,6 +40,10 @@ final class AssetSite {
      * of ours; in a folder of our own no file of WebView can hide one of ours or be served by mistake.
      */
     private static final String APK_ROOT = "www/";
+
+    /** The page may only use files from here; maps from the internet reach it through OnlineMaps.java. */
+    private static final String PAGE_MAY = "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; "
+            + "style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; form-action 'none'; base-uri 'none'";
 
     private static final Map<String, String> TYPES = new HashMap<>();
 
@@ -136,6 +142,11 @@ final class AssetSite {
         }
     }
 
+    static WebResourceResponse json(String text) {
+        return new WebResourceResponse("application/json", "utf-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"),
+                new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
+    }
+
     static WebResourceResponse status(int code, String reason) {
         return new WebResourceResponse("text/plain", "utf-8", code, reason, headers(), new ByteArrayInputStream(new byte[0]));
     }
@@ -145,6 +156,7 @@ final class AssetSite {
         if (type == null) type = "application/octet-stream";
         boolean text = type.startsWith("text/") || type.endsWith("json") || type.endsWith("+xml");
         Map<String, String> h = headers();
+        if (type.equals("text/html") || type.equals("text/javascript")) h.put("Content-Security-Policy", PAGE_MAY); // a worker follows the rules of its own file
         h.put("Accept-Ranges", "bytes");
 
         // For an asset this is the full unpacked size. WebView reads it as well and sets Content-Length from it; a second

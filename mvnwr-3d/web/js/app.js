@@ -1,7 +1,7 @@
 // Starts the app and connects the map, the buttons and the sheet.
 import { Map as View, LngLat, Marker } from '../vendor/maplibre-gl.mjs';
 import { startTiles, preload, packsFor, sizeOf, finest, hasPhoto } from './tiles.js';
-import { makeStyle, colors, recolor, parksLine, landTint, rankOfLand, withState, GROUP, SHARP, empty } from './style.js';
+import { makeStyle, colors, recolor, parksLine, landTint, rankOfLand, withState, OWN_ON_SHEET, GROUP, SHARP, empty } from './style.js';
 import { addSigns } from './signs.js';
 import { isDark, setLook, tint, whenLookChanges } from './look.js';
 import { $, el, svg, clamp, miles, note, number, still, wide } from './dom.js';
@@ -12,7 +12,8 @@ import { openWater, closeWater, waterOpen, repaintWater } from './water.js';
 import { startPhotos, photosSwitched, photosAt, photosPage, viewerOpen, closeViewer } from './photos.js';
 import { startMine, minePage, addNote, openNote, openRoute, recording } from './mine.js';
 import { startLands, lands, nearestTown, cityAt, openLand, openPlay, openOwner, ownersNote, spotKind } from './lands.js';
-import { along, circle, inside, measure, metres } from './geo.js';
+import { LIVE, isLive, isSheet, isAlone, startOnline, mayUse, allow, askAgain, hole, credit, microsoftPage, hasKey, keptBytes, forgetPieces } from './online.js';
+import { along, circle, direction, inside, measure, metres } from './geo.js';
 import { COVER_RIVER } from './cover-river.js';
 
 const IN_ANDROID_APP = /MVNWRApp\//.test(navigator.userAgent);
@@ -25,7 +26,7 @@ let FARTHEST = 8.2;
 
 let map, data, views;
 const settings = {
-  ground: 'map', rise: 2.5, look: 'auto',
+  ground: 'map', rise: 2.5, look: 'auto', turns: true,
   show: { units: true, approved: false, hunting: false, trails: true, places: true, parks: true, wild: true, forests: true, play: true, owners: false, roads: true, buildings: true, names: true, photos: false, notes: true, routes: true },
 };
 
@@ -82,7 +83,7 @@ async function start(kept) {
     if ($('cover')) sayProgress();
     else if (on) note('The connection is interrupted. The map goes on loading by itself when it is back', 8000);
   }, IN_ANDROID_APP);
-  if (!finest(settings.ground)) settings.ground = 'map';
+  if (!(isLive(settings.ground) ? IN_ANDROID_APP && settings.online : finest(settings.ground))) settings.ground = 'map';
   whole = finest('land') > 0;
   if (whole) {
     AREA = [[-97.35, 43.42, -89.4, 49.45]];
@@ -91,7 +92,7 @@ async function start(kept) {
   }
   const home = valley(), first = view || home;
   const [lon, lat] = first.center, z = Math.floor(first.zoom), r = Math.max(0.006, 0.42 * 2 ** (9.75 - first.zoom));
-  const box = [lon - r, lat - r * 0.7, lon + r, lat + r * 0.7], picture = settings.ground === 'map' ? 'relief' : settings.ground, p = Math.min(finest(picture), Math.round(first.zoom + (SHARP ? 1.58 : 0.42)));
+  const box = [lon - r, lat - r * 0.7, lon + r, lat + r * 0.7], picture = settings.ground === 'map' || isLive(settings.ground) ? 'relief' : settings.ground, p = Math.min(finest(picture), Math.round(first.zoom + (SHARP ? 1.58 : 0.42)));
   const names = [...packsFor(['dem'], [z - 3, z - 2, z - 1, z], box), ...packsFor(['rem', 'vec'], [z - 1, z, z + 1], box), ...packsFor([picture], [p - 2, p - 1, p], box)];
   size = sizeOf(names);
   const looking = setInterval(sayProgress, 1500);
@@ -106,7 +107,7 @@ async function start(kept) {
   growCoverRiver(1);
   state.textContent = whole ? 'Drawing the map' : 'Drawing the valley';
 
-  const shown = { labels, state: whole, finest: Object.fromEntries(['dem', 'rem', 'relief', 'aerial', 'spring'].map(theme => [theme, finest(theme)])), river: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: data.river.line.map(p => [p[0], p[1]]) } } };
+  const shown = { labels, state: whole, live: IN_ANDROID_APP ? LIVE : null, finest: Object.fromEntries(['dem', 'rem', 'relief', 'aerial', 'spring'].map(theme => [theme, finest(theme)])), river: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: data.river.line.map(p => [p[0], p[1]]) } } };
   const began = isDark();
   map = new View({
     container: 'map',
@@ -147,6 +148,7 @@ async function start(kept) {
   startPhotos(map, app);
   startMine(map, app, nameOf);
   startLands(map, app);
+  startOnline(map, app);
   if (whole) setTimeout(() => lands().then(where, () => {}), 2500);
   else if (IN_ANDROID_APP && !settings.told) {
     setTimeout(() => note('The map of all Minnesota comes in a second file. Install that too, and it appears here', 14000, ['OK', () => {}]), 5000);
@@ -279,6 +281,8 @@ const app = {
     message.bottom = !panel && !sheetOpen() ? '' : !wide() ? free.bottom + 12 + 'px' : panel && innerHeight > 480 ? innerHeight - panel.offsetTop + 12 + 'px' : $('dock').hidden ? 'calc(var(--bottom) + 16px)' : '';
     message.left = free.left ? (free.left + innerWidth) / 2 + 'px' : '';
     message.maxWidth = free.left ? innerWidth - free.left - 40 + 'px' : '';
+    $('credit').style.bottom = (panel || sheetOpen()) && !wide() ? free.bottom + 4 + 'px' : panel && innerHeight > 480 ? innerHeight - panel.offsetTop + 4 + 'px' : $('dock').hidden ? 'calc(var(--bottom) + 8px)' : '';
+    $('credit').style.maxWidth = free.left ? innerWidth - free.left - 24 + 'px' : (panel || sheetOpen()) && !wide() ? 'calc(100% - 20px)' : '';
     $('here').hidden = Boolean(panel) || sheetOpen() || !$('here').textContent;
     const search = $('search-open');
     search.hidden = !$('player').hidden || (sheetOpen() && wide());
@@ -292,15 +296,23 @@ const app = {
   },
 
   async setGround(kind) {
-    if (kind !== 'map' && !(await canShowPhotos())) {
+    if (isLive(kind) && !mayUse(kind, () => app.setGround(kind).then(() => { if (sheetKey() === 'layers') app.openLayers(); }))) return false;
+    if (kind !== 'map' && !isLive(kind) && !(await canShowPhotos())) {
       note('This browser cannot open the aerial photos (AVIF pictures). A newer version of Chrome can', 7000);
       return false;
     }
     settings.ground = kind;
+    waiting = null;
     applyGround();
+    if (isLive(kind)) askAgain(300);
     remember();
-    if (whole && kind !== 'map' && !overPhoto()) note('The aerial photos cover the refuge and the land around it, from Henderson to Minneapolis and St. Paul. Here you still see the drawn map', 9000, ['Go to the refuge', () => app.lookAtValley()]);
+    if (whole && kind !== 'map' && !isLive(kind) && !overPhoto()) note('The aerial photos cover the refuge and the land around it, from Henderson to Minneapolis and St. Paul. Here you still see the drawn map', 9000, ['Go to the refuge', () => app.lookAtValley()]);
     return true;
+  },
+  /** The photos end somewhere, and pieces from the internet may be missing: there the lines and names of the drawn map are needed. */
+  checkGround() {
+    if (settings.ground === 'map' || (!whole && !isLive(settings.ground))) return;
+    if (overPhoto() !== styled || overSheet() !== sheet) applyGround(); else showDrawn();
   },
   setLook(to) {
     settings.look = to;
@@ -329,6 +341,9 @@ const app = {
 
   openPlaces(search) { show(views.placesPage({ search }), { fresh: true }); },
   openLayers() { show(views.layersPage(), { fresh: true }); },
+  openMicrosoft() { show(microsoftPage()); },
+  allowOnline: on => allow(on),
+  hasKey, keptBytes, forgetPieces,
   openMine() { show(minePage(views.row), { fresh: true }); },
   profile: t => views.profile(t),
   reaches,
@@ -494,6 +509,7 @@ const app = {
     close();
     closeWater();
     const r = data.river;
+    groundForFlight();
     fly({
       map, app, line: r.line, start: clamp(from / r.miles, 0, 0.98), camera: { zoom: 12.5, pitch: 67, pace: 420, soft: 900, far: 2600 },
       marks: r.ticks.map(t => ({ at: t.mile / r.miles, words: t.name })),
@@ -505,7 +521,7 @@ const app = {
         return { title: here.length ? here.slice(0, 2).join(' and ') + (here.length > 1 ? ' Units' : ' Unit') : Math.abs(town.mile - mile) < 2.5 ? 'Near ' + town.name : 'Along the Minnesota River',
           words: 'Mile ' + number(mile, 0) + ' of ' + number(r.miles, 0) + (Math.abs(bridge.mile - mile) < 0.5 ? ', ' + bridge.name : ' from Henderson to Fort Snelling') };
       },
-      onStop: () => { app.fit(); remember(); },
+      onStop: () => { groundAfterFlight(); app.fit(); remember(); },
       end: 'Here the Minnesota River joins the Mississippi',
     });
   },
@@ -516,6 +532,7 @@ const app = {
     close();
     closeWater();
     app.pick(trailLines(t));
+    groundForFlight();
     fly({
       map, app, line: t.path, camera: { zoom: t.miles < 1 ? 15.7 : 15.1, pitch: 64, pace: t.miles < 1 ? 38 : 62, soft: 60, far: 170 },
       describe: (d, all) => {
@@ -523,7 +540,7 @@ const app = {
         return { title: t.name, words: number(k * t.pathMiles, 1) + ' of ' + number(t.pathMiles, 1) + ' miles' + (h !== null ? ', ' + number(h) + ' ft above sea level' : '') };
       },
       marker: walker,
-      onStop: () => { app.pick(null); app.fit(); remember(); },
+      onStop: () => { groundAfterFlight(); app.pick(null); app.fit(); remember(); },
       end: 'The line on this map ends here' + (t.goesOn ? ', but the trail goes on' : ''),
     });
   },
@@ -576,7 +593,7 @@ function go(make, ms) {
   spin = 0;
   stopFlight();
   aim = make;
-  const view = make(), options = { ...view, padding: app.padding(), essential: false };
+  const view = make(), options = { padding: app.padding(), ...view, essential: false };
   if (still()) return map.jumpTo(options);
   const far = metres([map.getCenter().lng, map.getCenter().lat], view.center) / 1000;
   const duration = ms || clamp(900 + far * 70, 1300, 3400);
@@ -622,21 +639,24 @@ function canShowPhotos() {
 
 /** Is the middle of the screen a photo? In the app with all of Minnesota they end at some distance from the refuge. */
 function overPhoto() {
-  if (settings.ground === 'map') return false;
+  if (settings.ground === 'map' || isSheet(settings.ground)) return false;
+  if (isLive(settings.ground)) return !hole();
   if (!whole) return true;
-  const c = map.getCenter(), level = Math.floor(map.getZoom() + (SHARP ? 1.58 : 0.42));      // the zoom level of the photo tiles; see photo() in tiles-worker.js
+  const c = map.getCenter(), level = Math.round(map.getZoom() + (SHARP ? 1.58 : 0.42));      // the zoom level of the photo tiles; see photo() in tiles-worker.js
   return level > 10 ? hasPhoto([c.lng, c.lat]) : level > 7 && c.lng > COARSE[0] && c.lat > COARSE[1] && c.lng < COARSE[2] && c.lat < COARSE[3];
 }
-let styled = false;                                                                 // the lines are drawn for a photo below them
+let styled = false, sheet = false;                                                  // the lines are drawn for a photo below them, or for a complete map from the internet
+const overSheet = () => isSheet(settings.ground) && !hole();
 function applyGround() {
   const photo = styled = overPhoto(), C = colors(isDark());
+  sheet = overSheet();
   const visible = (id, on) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-  for (const id of ['aerial', 'spring']) if (map.getLayer(id)) visible(id, settings.ground === id);
+  for (const id of ['aerial', 'spring', ...Object.keys(LIVE)]) if (map.getLayer(id)) visible(id, settings.ground === id);
   drawnUnder = null;
   showDrawn();
   visible('units-fill', !photo && settings.show.units);
   visible('parks-fill', !photo && settings.show.parks);
-  visible('buildings', !photo && settings.show.buildings);
+  visible('buildings', !photo && !sheet && settings.show.buildings);
   map.setPaintProperty('units-line', 'line-color', photo ? C.photo.units : C.refugeLine);
   map.setPaintProperty('approved-line', 'line-color', photo ? C.photo.approved : C.approved);
   map.setPaintProperty('parks-line', 'line-color', photo ? C.photo.parks : parksLine(C));
@@ -654,21 +674,43 @@ function applyGround() {
   map.setPaintProperty('trails-case', 'line-opacity', photo ? less(15.5, 0.8, 18, 0.25) : 0.8);
   for (const id of ['roads-local', 'roads-minor']) map.setPaintProperty(id, 'line-color', photo ? C.photo.roads : id === 'roads-local' ? C.local : C.minor);
   for (const id of ['roads-local', 'roads-minor']) map.setPaintProperty(id, 'line-opacity', photo ? less(13.5, 0.45, 15.5, 0.2, 17, 0) : ['interpolate', ['linear'], ['zoom'], id === 'roads-local' ? 12.6 : 10, 0, id === 'roads-local' ? 13.2 : 10.8, 1]);
-  map.moveLayer('hunting-fill', photo ? 'flood' : 'marsh');                         // over the photo, but under the lakes of the drawn map
-  map.setPaintProperty('hunting-fill', 'fill-opacity', photo ? 0.55 : 0.92);
+  map.moveLayer('hunting-fill', photo || sheet ? 'flood' : 'marsh');                // over the photo, but under the lakes of the drawn map
+  map.setPaintProperty('hunting-fill', 'fill-opacity', photo || sheet ? 0.55 : 0.92);
   document.body.classList.toggle('photo', photo);
+  for (const key of ['roads', 'names', 'parks', 'wild', 'forests', 'trails', 'places', 'owners']) applyShown(key);
+  for (const id of ['streams', 'stream-names', 'counties', 'state-line']) if (map.getLayer(id)) visible(id, !sheet && !(photo && isAlone(settings.ground)) && (id !== 'stream-names' || settings.show.names));
+  if (IN_ANDROID_APP) credit();
   tint();
   seeThrough();
+}
+/**
+ * A flight passes over hundreds of pieces of the map, too many to load them from the internet on the way. So it shows the maps
+ * that are on the phone, and afterwards the chosen one is back.
+ */
+let waiting = null;
+function groundForFlight() {
+  stopFlight();
+  if (!isLive(settings.ground)) return;
+  waiting = settings.ground;
+  settings.ground = !isSheet(waiting) && finest('spring') ? 'spring' : 'map';
+  applyGround();
+  note('The flight shows the maps that are stored on the phone. Afterwards your map from the internet is back', 6000);
+}
+function groundAfterFlight() {
+  if (!waiting) return;
+  settings.ground = waiting;
+  waiting = null;
+  applyGround();
 }
 /** The drawn ground: hidden under a photo, except where all of Minnesota is in view and the photos end. */
 let drawnUnder = null;
 function showDrawn() {
   const b = map.getBounds(), some = [0, 0.25, 0.5, 0.75, 1], part = (k, a, c) => a + (c - a) * k;
-  const on = settings.ground === 'map' || (whole && some.some(i => some.some(j => !hasPhoto([part(i, b.getWest(), b.getEast()), part(j, b.getSouth(), b.getNorth())]))));
+  const on = settings.ground === 'map' || isLive(settings.ground) || (whole && some.some(i => some.some(j => !hasPhoto([part(i, b.getWest(), b.getEast()), part(j, b.getSouth(), b.getNorth())]))));
   if (on === drawnUnder) return;                                                    // the same as before
   drawnUnder = on;
   for (const id of ['relief', 'valley', 'marsh', 'water']) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-  map.setLayoutProperty('water-line', 'visibility', styled ? 'none' : 'visible');      // it lies above the photo
+  map.setLayoutProperty('water-line', 'visibility', styled || sheet ? 'none' : 'visible');      // it lies above the photo
 }
 /** The houses let the heat map show through, and the borders of the pieces of land. */
 function seeThrough() {
@@ -676,9 +718,9 @@ function seeThrough() {
 }
 
 function applyShown(key) {
-  const photo = styled;
+  const photo = styled, theirs = sheet || (photo && isAlone(settings.ground)) ? OWN_ON_SHEET() : null;
   for (const id of GROUP[key] || []) {                                               // a kind of land that only the Android app has is not in the link
-    const on = settings.show[key] && !(photo && (id === 'units-fill' || id === 'parks-fill' || id === 'buildings'));
+    const on = settings.show[key] && !(photo && (id === 'units-fill' || id === 'parks-fill' || id === 'buildings')) && !(theirs && theirs.has(id));
     map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   }
 }
@@ -708,10 +750,11 @@ function remember() {
   }, 400);
 }
 function snapshot() {
-  if (!map) return { settings };
+  const settled = waiting ? { ...settings, ground: waiting } : settings;
+  if (!map) return { settings: settled };
   const c = map.getCenter();
   const view = { center: [+c.lng.toFixed(5), +c.lat.toFixed(5)], zoom: +map.getZoom().toFixed(2), pitch: Math.round(map.getPitch()), bearing: Math.round(map.getBearing()) };
-  return { view, settings: { ...settings, view } };
+  return { view, settings: { ...settled, view } };
 }
 
 // ---------- buttons, taps, and the line that says where the middle of the screen is ----------
@@ -740,7 +783,17 @@ function connect() {
   });
   button('nav-layers', () => app.openLayers());
   button('nav-mine', () => app.openMine());
-  button('compass', () => { spin = 0; aim = null; map.easeTo({ bearing: 0, duration: still() ? 0 : 600 }); });
+  button('compass', () => {
+    spin = 0;
+    aim = null;
+    if (follows && last) {                                                          // on the way the compass changes between the two
+      settings.turns = !settings.turns;
+      remember();
+      note(settings.turns ? 'The map turns with you: the direction you are heading is at the top' : 'North is at the top now. Tap the compass again, and the map turns with you', 6000);
+      if (settings.turns && way !== null) return goAlong(true);
+    }
+    map.easeTo({ bearing: 0, duration: still() ? 0 : 600 });
+  });
   button('tilt', () => { spin = 0; aim = null; map.easeTo({ pitch: map.getPitch() > 12 ? 0 : 62, duration: still() ? 0 : 700 }); });
   button('zoom-in', () => { spin = 0; aim = null; map.zoomIn({ duration: still() ? 0 : 300 }); });
   button('zoom-out', () => { spin = 0; aim = null; map.zoomOut({ duration: still() ? 0 : 300 }); });
@@ -757,7 +810,7 @@ function connect() {
   tint(map.getPitch() > 68);
   needle.style.transform = 'rotate(' + -map.getBearing() + 'deg)';
 
-  for (const type of ['dragstart', 'rotatestart', 'pitchstart', 'zoomstart']) map.on(type, e => { if (e.originalEvent) { spin = 0; aim = null; if (type === 'dragstart') follows = false; } });
+  for (const type of ['dragstart', 'rotatestart', 'pitchstart', 'zoomstart']) map.on(type, e => { if (e.originalEvent) { spin = 0; aim = null; if (type === 'dragstart' || (type === 'rotatestart' && settings.turns)) follows = false; } });
   let stopped = false;
   map.getCanvas().addEventListener('pointerdown', () => {
     stopped = spin !== 0;
@@ -767,7 +820,7 @@ function connect() {
   let timer = 0;
   const whereSoon = () => { if (!timer) timer = setTimeout(() => { timer = 0; where(); }, 260); };
   map.on('move', whereSoon);
-  map.on('moveend', () => { whereSoon(); if (!flying()) remember(); if (whole && settings.ground !== 'map') { if (overPhoto() !== styled) applyGround(); else showDrawn(); } });
+  map.on('moveend', () => { whereSoon(); if (!flying()) remember(); app.checkGround(); });
   map.on('idle', whereSoon);
   where();
 
@@ -891,26 +944,68 @@ function nameOf(at) {
 }
 
 // ---------- position of the phone (only in the Android app; the position never leaves the phone) ----------
-let watch = null, patience = 0, follows = false, last = null;                      // follows: the map moves along; last: the newest position
+let watch = null, patience = 0, follows = false, last = null;                      // follows: the map moves along, until a finger moves it; last: the newest position
+let way = null, steps = [];                                                         // way: the direction of travel in degrees from north; steps: the positions of the last seconds
+
+/** The direction of travel: the satellites know it while the person moves, else it comes from the last positions. When the person stands still, the last one stays. */
+function takeWay({ heading, speed }, at, off) {
+  const now = performance.now();
+  steps.push([at, now]);
+  while (steps.length > 1 && now - steps[0][1] > 12000) steps.shift();
+  const gone = metres(steps[0][0], at), known = Number.isFinite(heading) && heading !== 0;      // exactly 0 is what some phones say when they do not know it
+  const to = known && (Number.isFinite(speed) ? speed > 0.6 : gone > 5) ? heading : !known && gone > Math.max(8, off * 0.8) ? direction(steps[0][0], at) : null;
+  if (to === null) return;
+  const turn = way === null ? 0 : (to - way + 540) % 360 - 180;
+  way = ((way === null ? to : way + turn * (Math.abs(turn) > 50 ? 0.7 : 0.4)) + 360) % 360;      // a single wrong answer turns the map only a little
+}
+/** While the map turns with the person, they stand in the lower part of the screen: more of what lies ahead can be seen. */
+function roomAhead() {
+  const free = app.padding();
+  return settings.turns && way !== null ? { ...free, top: free.top + (innerHeight - free.top - free.bottom) * 0.3 } : free;
+}
+/** How far the person is from their place on the screen, in pixels. */
+function astray() {
+  const p = map.project(last), free = roomAhead();
+  return Math.hypot(p.x - (free.left + innerWidth - free.right) / 2, p.y - (free.top + innerHeight - free.bottom) / 2);
+}
+/** Is this place [longitude, latitude] beyond the edge of the map? */
+function outside(at, off = 0) {
+  const held = keepInside({ lng: at[0], lat: at[1] }, 14).center;
+  return metres([held.lng, held.lat], at) > Math.max(400, off);
+}
+/** Moves and turns the map along. Small changes are left out, so that the phone need not draw all the time. */
+function goAlong(now) {
+  if (outside(last)) return;
+  const bearing = settings.turns && way !== null ? way : map.getBearing(), turn = Math.abs((bearing - map.getBearing() + 540) % 360 - 180);
+  if (!now && astray() < 40 && turn < 8) return;
+  aim = null;
+  map.easeTo({ center: last, bearing, padding: roomAhead(), duration: still() ? 0 : 900 });
+  if (turn >= 8 && settings.turns && !settings.toldTurns) {
+    settings.toldTurns = true;
+    remember();
+    note('The map turns with you now: the direction you are heading is at the top. Tap the compass if you want north there', 9000);
+  }
+}
 function locate() {
   const b = $('locate');
   const end = () => {
     navigator.geolocation.clearWatch(watch);
-    watch = last = null;
+    watch = last = way = null;
+    steps = [];
     follows = false;
     clearTimeout(patience);
     b.setAttribute('aria-pressed', 'false');
     map.getSource('me').setData(empty());
   };
   if (watch !== null && last) {
-    const p = map.project(last), free = app.padding(), off = Math.hypot(p.x - (free.left + innerWidth - free.right) / 2, p.y - (free.top + innerHeight - free.bottom) / 2);
-    if (off > 60 && !flying()) {                                                    // the map has been moved away: the button brings it back to the person
-      follows = recording();
-      go(() => ({ center: last, zoom: Math.max(14.4, map.getZoom()), pitch: map.getPitch(), bearing: map.getBearing() }));
+    if ((!follows || astray() > 60) && !flying() && !outside(last)) {                                 // the map has been moved away: the button brings it back to the person
+      follows = true;
+      go(() => ({ center: last, zoom: Math.max(14.4, map.getZoom()), pitch: map.getPitch(), bearing: settings.turns && way !== null ? way : map.getBearing(), padding: roomAhead() }));
       return;
     }
   }
   if (watch !== null) return end();
+  follows = true;
   const card = sheetKey();
   let there = null, said = false, exact = false;                                  // the phone may know the position only roughly at first, or always
   let drawn = null, sure = -Infinity;                                               // the position that the dot shows; when the last exact one came
@@ -923,25 +1018,22 @@ function locate() {
     const at = [pos.coords.longitude, pos.coords.latitude], off = pos.coords.accuracy || 20, rough = off > 150;
     if (!rough) sure = performance.now();
     else if (performance.now() - sure < 20000) return;                              // a rough answer between exact ones, for example from the mobile network: the dot stays
-    if (!drawn || metres(drawn.at, at) > Math.max(2, off / 6) || off > drawn.off * 1.3 || off < drawn.off / 1.3) {      // most answers bring nothing new, and every new drawing costs the phone some work
-      drawn = { at, off };
+    if (!rough) takeWay(pos.coords, at, off);
+    if (!drawn || metres(drawn.at, at) > Math.max(2, off / 6) || off > drawn.off * 1.3 || off < drawn.off / 1.3 || (way !== null && (drawn.way === null || Math.abs((way - drawn.way + 540) % 360 - 180) > 4))) {      // most answers bring nothing new, and every new drawing costs the phone some work
+      drawn = { at, off, way };
       map.getSource('me').setData({ type: 'FeatureCollection', features: [
         { type: 'Feature', properties: {}, geometry: circle(at, off) },
-        ...(rough ? [] : [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: at } }])] });
+        ...(rough ? [] : [{ type: 'Feature', properties: way === null ? {} : { way: Math.round(way) }, geometry: { type: 'Point', coordinates: at } }])] });
     }
     if (!rough) {
       last = at;
-      if (follows && exact && !sheetOpen() && !flying() && !map.isMoving()) {
-        const p = map.project(at), free = app.padding(), off = Math.hypot(p.x - (free.left + innerWidth - free.right) / 2, p.y - (free.top + innerHeight - free.bottom) / 2);
-        if (off > 40) { aim = null; map.easeTo({ center: at, padding: free, duration: still() ? 0 : 900 }); }
-      }
+      if (follows && exact && !sheetOpen() && !flying() && !map.isMoving()) goAlong();
     }
     if (exact || (rough && said)) return;
     said = true;
     exact = !rough;
-    const held = keepInside({ lng: at[0], lat: at[1] }, 14).center;
     const shape = data.shapes.find(s => inside(at, s.geometry));
-    if (metres([held.lng, held.lat], at) > Math.max(400, off)) {
+    if (outside(at, off)) {
       if (whole) return note('You are outside of Minnesota, where this map ends', 8000);
       const u = nearestUnit(at);
       note('You are outside this map. The nearest part of the refuge is the ' + u.name + ' Unit, about ' + miles(u.off / 1609.34) + ' away in a straight line', 8000);
@@ -951,7 +1043,7 @@ function locate() {
     note(rough ? 'You are somewhere in the blue circle. The phone knows your position only to within about ' + wideness : shape ? 'You are in the ' + views.unit(shape.unit).name + ' Unit' : 'The blue dot is where you are', rough ? 8000 : 4200);
     if (flying() || (there && aim !== there) || (sheetOpen() && sheetKey() !== card)) return;                               // the flight goes on, and the map stays where a finger or a card has put it in the meantime; the dot is on the map all the same
     const fits = Math.log2(78271.517 * Math.cos(at[1] * Math.PI / 180) * 0.42 * Math.min(innerWidth, innerHeight) / off);
-    const view = { center: at, zoom: rough ? Math.min(14.4, fits) : Math.max(14.4, map.getZoom()), pitch: map.getPitch(), bearing: map.getBearing() };
+    const view = { center: at, zoom: rough ? Math.min(14.4, fits) : Math.max(recording() ? 15.5 : 14.4, map.getZoom()), pitch: map.getPitch(), bearing: map.getBearing() };
     go(() => view);
     there = aim;
   }, err => {

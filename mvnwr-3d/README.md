@@ -3,7 +3,8 @@
 An interactive 3D map of the Minnesota Valley National Wildlife Refuge for a phone. It covers the whole area of the printed
 wall map in [`../mvnwr-map`](../mvnwr-map), from Fort Snelling to Henderson, and the separate Round Lake Unit in Arden Hills,
 with the same colors, lettering and refuge borders. The Android app also holds a map of all Minnesota with its parks, wildlife lands,
-playgrounds, roads, lakes, rivers and towns, and it works without internet.
+playgrounds, roads, lakes, rivers and towns, and all of that works without internet. More maps can be switched on there that come from the
+internet: the sharpest and the newest public aerial photos, OpenTopoMap and the map of the U.S. Geological Survey.
 
 This is an unofficial map. It was not made or approved by the U.S. Fish and Wildlife Service or any other agency.
 
@@ -13,13 +14,14 @@ This is an unofficial map. It was not made or approved by the U.S. Fish and Wild
 |---|---|---|
 | Where | a private page on claude.ai; its owner has the link | two files: the app (about 210 MB) and the map of all Minnesota (about 300 MB); GitHub does not take files of that size, so they are not in this repository, but they can be built from it (see below) |
 | Covers | the refuge from Fort Snelling to Henderson | the same, and all of Minnesota |
-| Needs | an internet connection and a current browser | Android 8 or newer; no connection after it is installed |
-| Shows where you are standing | no, the page's host does not allow it | yes, with the round button at the right; the position never leaves the phone |
+| Needs | an internet connection and a current browser | Android 8 or newer; no connection after it is installed, except for the maps from the internet |
+| Shows where you are standing | no, the page's host does not allow it | yes, with the round button at the right; the position itself is not sent to anyone, but the makers of a map from the internet see which piece of it is around you |
 | Heat map of your own photos | from the copy that Google Photos makes for download | from the photos on the phone, and from that copy |
 | Notes on places, routes from GPX files | yes, kept in the browser | yes, kept on the phone |
 | Records your routes | no | yes, also while the screen is off |
 | Parks, forests, wildlife lands and natural areas of all Minnesota, 5,175 playgrounds | no | yes |
 | Owners of land in the seven counties of the Twin Cities | no | yes |
+| OpenTopoMap, map of the U.S. Geological Survey, newest and sharpest public photos of all Minnesota | no | yes, from the internet, once they are allowed |
 | Who can open it | only its owner, until the owner shares it | anyone who has the file |
 
 ### Installing the Android app
@@ -37,7 +39,13 @@ About 1.5 GB must be free while it is installed; the downloaded file can be dele
   install the app, and switch it on again; the same for later versions.
 - Google Play Protect may say that it has never seen this app and offer to scan it. Let it scan, then install.
 
-The app has no permission to use the internet. It asks for the location only when the position button is pressed or a route is
+The app uses the internet only for the maps under **Layers, From the internet**, and only after the switch there is on; it is off at first. Then the
+servers of these maps see the internet address of the phone and which piece of the map is looked at, as with any website, but nothing about photos, notes
+and routes. Only one part of the program can use the network, [`OnlineMaps.java`](android/src/org/mvnwr/map3d/OnlineMaps.java); the page with the map is kept away
+from it. What has been looked at stays on the phone (up to 400 MB, the oldest goes first) and can be seen again without a connection,
+except Microsoft's photo, which is never stored.
+
+The app asks for the location only when the position button is pressed or a route is
 recorded, for the photos only when the heat map is switched on, and for messages only when a route is recorded (Android shows the
 distance and the time in one as long as the recording runs).
 
@@ -53,10 +61,15 @@ updated this way: a setting under *Developer options* that takes 24 hours to bec
 - has three views: the map in the wall map's colors, an aerial photo from summer 2025, and a much sharper one from spring 2025,
   when the trees were bare; in the spring photo parked cars, footpaths and single trees can be seen in the whole refuge
 - shows 100,000 buildings at their real height, and ground heights measured every 3.4 meters near the refuge
+- in the Android app, from the internet: the sharpest public aerial photo of each place (one point is 2 to 12 inches of ground, the photos are from 2013 to 2025), the newest one
+  (2025 or 2026; where two are from the same year, the sharper one), OpenTopoMap, the topographic map of the U.S. Geological Survey, and Microsoft's aerial photo for people who have a key of their own for Azure Maps;
+  all in 3D, with the trails, parks, notes, routes and the heat map on top
 - light and dark colors, or the same as the phone
 - has a card for each of the 13 refuge units, 30 trails and 96 places: what to see, hours, parking, rules, what is closed, with sources
 - lays a heat map of all your photos over any of these maps; a tap on a colored spot shows the photos that were taken there
 - keeps notes on places: hold a finger on the map where the note belongs
+- shows where you are and in which direction you are heading, and turns the map with you, so that this direction is at the top of the screen;
+  a tap on the compass puts north there instead
 - records walks, runs, hikes and bicycle rides with distance, time, pace and height, shows them mile by mile, and lets you watch them in 3D;
   reads and writes GPX files, the format of OsmAnd and most other map apps
 - finds units, trails, places, towns, lakes, creeks, parks, animals, activities and rules by name
@@ -109,7 +122,7 @@ A pack is a JSON file with one map tile per line: its place `zoom/x/y` and its c
    `build/fine/pits.py <folder>/rem` keeps the high water out of two dry gravel pits.
 6. `build/app_data.py <layers> <facts.json> <height grid> web/data` makes the cards, labels, borders and trail profiles.
 7. `build/pack.py <folder> web/data` puts all tiles into JSON packs, because the web host accepts only common file types.
-8. `android/build.sh web minnesota-valley-3d.apk` makes the Android app. A new version needs a higher `VERSION_CODE` (1 to 4 are used)
+8. `android/build.sh web minnesota-valley-3d.apk` makes the Android app. A new version needs a higher `VERSION_CODE` (1 to 5 are used)
    and the same signing key, or phones refuse it as an update. The key is not in this repository; the owner of the app has it as
    two files, `release.p12` and `password`, which belong into `android/keys/`.
 9. `build/state/` makes the map of all Minnesota, see [its own description](build/state/README.md), and `android/build_map.sh <folder mn> minnesota-map.apk` puts it
@@ -129,6 +142,13 @@ Layers, then "About this map". The main ones:
 - regional parks and trails: Metropolitan Council
 - roads and railroads: U.S. Census Bureau; Minnesota Department of Transportation; the counties
 - river gauge heights: National Weather Service; river flow: U.S. Geological Survey
+
+The maps from the internet are not in this repository; the Android app loads them piece by piece:
+the photos from the [server of the Minnesota Geospatial Information Office](https://imageserver.gisdata.mn.gov/cgi-bin/wms?SERVICE=WMS&REQUEST=GetCapabilities)
+(which photo is used where is in `web/data/photos.json`, made by `build/state/src/photos.py`; the photos of Dakota County belong to Nearmap US, Inc., and may be used
+but not sold), [OpenTopoMap](https://opentopomap.org/about)
+(map data © OpenStreetMap contributors, SRTM; map style © OpenTopoMap, CC-BY-SA), and
+[The National Map](https://www.usgs.gov/programs/national-geospatial-program/national-map) of the U.S. Geological Survey.
 
 The map of all Minnesota outside of the refuge region is drawn from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, under the
 Open Database License, taken from the tiles of [Protomaps](https://protomaps.com). Parks and lands come from the Minnesota Department of Natural

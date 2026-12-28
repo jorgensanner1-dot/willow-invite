@@ -44,7 +44,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Where the photos and videos on this phone were taken: the camera writes the position into each file, and this class
- * reads it from there. The result stays in the app's own folder, and the app cannot reach the internet.
+ * reads it from there. The result stays in the app's own folder; the part of the app that uses the internet, OnlineMaps.java, never sees it.
  *
  * Every file is opened once; later only new and changed ones are.
  */

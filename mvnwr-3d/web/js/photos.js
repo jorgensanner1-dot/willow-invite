@@ -211,7 +211,7 @@ export function photosPart() {
     else words.textContent = n ? number(n) + ' photos and videos with a position' + (far ? ', ' + number(n - far) + ' of them in the area of this map' : '') : 'There are no photos with a position yet';
     if (s.show.photos && IN_APP && state && !state.running && !state.asking) {
       if (state.allowed === 'no') {
-        parts.push(el('p', {}, 'The app may not see your photos yet. When the phone asks, choose ', el('b', {}, 'Allow all'), '. The app has no access to the internet, so your photos stay on this phone.'),
+        parts.push(el('p', {}, 'The app may not see your photos yet. When the phone asks, choose ', el('b', {}, 'Allow all'), '. Your photos stay on this phone. The app uses the internet only to load maps, and only when you have switched that on.'),
           asked ? button('Open the phone’s settings', () => { tell('photos=settings'); }) : button('Allow', allow));
       } else if (state.allowed === 'some') {
         parts.push(el('p', {}, 'You have allowed only some of your photos. To see all of them, choose ', el('b', {}, 'Allow all'), '.'), button('Allow all photos', () => { if (asked) tell('photos=settings'); else allow(); }));

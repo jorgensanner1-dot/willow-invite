@@ -87,6 +87,23 @@ export function addSigns(map, C) {
     g.stroke();
   });
 
+  draw('me-way', 44, 44, g => {                                                      // points up; the map turns it into the direction of travel
+    g.beginPath();
+    g.moveTo(22, 5);
+    g.lineTo(35, 37);
+    g.lineTo(22, 30);
+    g.lineTo(9, 37);
+    g.closePath();
+    g.lineJoin = 'round';
+    g.strokeStyle = '#FFFFFF';
+    g.lineWidth = 6;
+    g.shadowColor = 'rgba(40,30,20,.45)';
+    g.shadowBlur = 4;
+    g.stroke();
+    g.shadowBlur = 0;
+    g.fillStyle = '#2A6FA8';
+    g.fill();
+  });
   draw('me', 30, 30, g => {
     g.beginPath();
     g.arc(15, 15, 11, 0, 7);

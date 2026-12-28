@@ -109,3 +109,19 @@ export function frameOf(points) {
   const um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
   return { at: [mx + (um * c - vm * s) / k, my + (um * s + vm * c) / 111195], turn: 90 - a / RAD, own: true, long: Math.max(220, u1 - u0), across: Math.max(120, v1 - v0) };
 }
+
+/** Longitude and latitude in metres of UTM zone 15, in which the areas of the public photos are stored; the same as in tiles-worker.js. */
+export function utm(lon, lat) {
+  const f = 1 / 298.257222101, n = f / (2 - f), A = 6378137 / (1 + n) * (1 + n * n / 4 + n ** 4 / 64), rad = Math.PI / 180;
+  const a = [0, n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16, 13 * n * n / 48 - 3 * n ** 3 / 5, 61 * n ** 3 / 240], s = Math.sin(lat * rad), k = 2 * Math.sqrt(n) / (1 + n);
+  const t = Math.sinh(Math.atanh(s) - k * Math.atanh(k * s)), l = (lon + 93) * rad, xi = Math.atan2(t, Math.cos(l)), eta = Math.atanh(Math.sin(l) / Math.sqrt(1 + t * t));
+  let E = eta, N = xi;
+  for (let j = 1; j < 4; j++) { E += a[j] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta); N += a[j] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta); }
+  return [500000 + 0.9996 * A * E, 0.9996 * A * N];
+}
+/** Is the point inside of these rings [x, y, x, y, ...]? A ring inside another one is a hole. */
+export function within(p, rings) {
+  let hit = false;
+  for (const r of rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > p[1]) !== (r[j + 1] > p[1]) && p[0] < (r[j] - r[i]) * (p[1] - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) hit = !hit;
+  return hit;
+}

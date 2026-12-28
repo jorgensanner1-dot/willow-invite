@@ -47,11 +47,17 @@ self.onmessage = ({ data: m }) => {
       }
     }
     setShade(1);
+  } else if (m.type === 'tile' && m.theme.startsWith('live-')) {
+    jobs.set(m.id, m);
+    online.push(m);
+    askOnline();
   } else if (m.type === 'tile') {
     jobs.set(m.id, m);
     m.packs = LINES.has(m.theme) ? new Set(parts(m.theme, m.z, m.x, m.y).map(t => home(m.theme, ...t)).filter(Boolean)) : sources(m.theme, m.z, m.x, m.y);
     Promise.all([...m.packs].map(name => pack(name))).then(() => { if (jobs.has(m.id)) { queue.push(m); next(); } }, e => done(m, { error: String(e && e.message || e) }));
   } else if (m.type === 'cancel') {
+    const job = jobs.get(m.id);
+    if (job && job.stop) job.stop.abort();
     jobs.delete(m.id);
     letGo();
   } else if (m.type === 'heat') {
@@ -482,6 +488,165 @@ async function heights(at) {
     }
   }
   return out;
+}
+
+// ---------- maps from the internet: only in the Android app, which fetches them (see OnlineMaps.java) ----------
+
+const online = [];                               // tiles that wait for their turn
+let asking = 0, shapes = null;
+
+function askOnline() {
+  while (asking < 6 && online.length) {
+    const m = online.pop();
+    if (!jobs.has(m.id)) continue;
+    asking++;
+    m.stop = new AbortController();
+    live(m).then(data => done(m, { data }), () => done(m, { error: 'no piece of the map' })).finally(() => { asking--; askOnline(); });
+  }
+}
+/** Without an answer from the server a coarser piece from an earlier view takes the place, or nothing: then the drawn map below shows. The page asks for the piece again later. */
+async function live({ theme, z, x, y, stop: { signal } }) {
+  const what = theme.slice(5), say = (answer, bare = false) => self.postMessage({ type: 'online', answer, theme, z, x, y, bare });
+  let answer = 0;
+  try {
+    const im = await piece(what, z, x, y, signal);
+    say(200);
+    return im;
+  } catch (e) {
+    if (signal.aborted) throw e;
+    if (e.answer === 404) { say(200, true); return blank([0, 0, 0, 0]); }            // the map has nothing at this place
+    answer = e.answer || 0;
+  }
+  for (let k = 1; k < 6 && z - k > 4; k++) {
+    const im = await piece(what, z - k, x >> k, y >> k, signal, true).catch(() => null);
+    if (!im) continue;
+    const S = im.width, part = S / 2 ** k, c = new OffscreenCanvas(S, S), g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(im, (x - (x >> k << k)) * part, (y - (y >> k << k)) * part, part, part, 0, 0, S, S);
+    im.close();
+    say(answer);
+    return c.transferToImageBitmap();
+  }
+  say(answer, true);
+  return blank([0, 0, 0, 0]);
+}
+/** One piece of a map; with `kept` only if it is on the phone already. */
+const piece = (what, z, x, y, signal, kept) => (what === 'sharpest' || what === 'newest' ? publicPhoto(what[0], z, x, y, signal, kept)
+  : what === 'microsoft' ? microsoft(z, x, y, signal, kept) : fromServer(what + '/' + z + '/' + x + '/' + y + '?', signal, kept));
+const visit = Math.floor(Math.random() * 1e6), givenUp = [];
+let question = 0;
+/** Each question has a number, so that the app can break off the ones that the map does not need any more. */
+async function fromServer(what, signal, kept) {
+  const n = visit + '-' + ++question, stop = () => {
+    if (givenUp.push(n) === 1) setTimeout(() => { fetch(new URL('/online/stop?n=' + givenUp.splice(0).join(','), base)).catch(() => {}); }, 30);
+  };
+  if (!kept) signal.addEventListener('abort', stop, { once: true });
+  try {
+    const r = await fetch(new URL('/online/' + what + (kept ? '&kept=1' : '&n=' + n), base), { signal });
+    if (!r.ok) throw Object.assign(new Error('answer ' + r.status), { answer: r.status });
+    return await createImageBitmap(await r.blob());
+  } finally { signal.removeEventListener('abort', stop); }
+}
+
+let small = false;                               // Microsoft gives only pictures of 256 points
+/** Microsoft's square with 512 points. If there are only smaller ones, four from the next zoom level make one. */
+async function microsoft(z, x, y, signal, kept) {
+  if (kept) return null;                         // Microsoft does not allow to keep its pictures
+  const ask = (a, b, c, size) => fromServer('microsoft/' + a + '/' + b + '/' + c + '?size=' + size, signal);
+  if (!small) {
+    const im = await ask(z, x, y, 512).catch(e => { if (e.answer !== 404) throw e; });
+    if (im && im.width > 256) return im;
+    small = true;
+  }
+  if (z > 18) return ask(z, x, y, 256);
+  const four = await Promise.all([0, 1, 2, 3].map(i => ask(z + 1, 2 * x + i % 2, 2 * y + (i >> 1), 256))), c = new OffscreenCanvas(512, 512), g = c.getContext('2d');
+  four.forEach((im, i) => { g.drawImage(im, i % 2 * 256, (i >> 1) * 256, 256, 256); im.close(); });
+  return c.transferToImageBitmap();
+}
+
+/** Longitude and latitude in metres of UTM zone 15, the grid of the state's photo server (Krueger's series, exact to a millimetre here). */
+function utm(lon, lat) {
+  const f = 1 / 298.257222101, n = f / (2 - f), A = 6378137 / (1 + n) * (1 + n * n / 4 + n ** 4 / 64), rad = Math.PI / 180;
+  const a = [0, n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16, 13 * n * n / 48 - 3 * n ** 3 / 5, 61 * n ** 3 / 240], s = Math.sin(lat * rad), k = 2 * Math.sqrt(n) / (1 + n);
+  const t = Math.sinh(Math.atanh(s) - k * Math.atanh(k * s)), l = (lon + 93) * rad, xi = Math.atan2(t, Math.cos(l)), eta = Math.atanh(Math.sin(l) / Math.sqrt(1 + t * t));
+  let E = eta, N = xi;
+  for (let j = 1; j < 4; j++) { E += a[j] * Math.cos(2 * j * xi) * Math.sinh(2 * j * eta); N += a[j] * Math.sin(2 * j * xi) * Math.cosh(2 * j * eta); }
+  return [500000 + 0.9996 * A * E, 0.9996 * A * N];
+}
+const within = (p, rings) => { let hit = false; for (const r of rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > p[1]) !== (r[j + 1] > p[1]) && p[0] < (r[j] - r[i]) * (p[1] - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) hit = !hit; return hit; };
+
+/**
+ * A square from the public photos, `use` s for the sharpest or n for the newest at each place: the counties' own ones close to the ground, else that of the whole state.
+ * The server only knows the UTM grid, so each photo is turned into place here, and cut at the border of the area that it was made for.
+ */
+const gone = new Set();                         // photos that the server does not have any more: the next coarser one shows
+async function publicPhoto(use, z, x, y, signal, kept) {
+  shapes = shapes || fetch(base + 'photos.json').then(r => r.json());
+  const all = await shapes, n = 2 ** z, at = (u, v) => utm((x + u) / n * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + v) / n))) * 180 / Math.PI);
+  const cells = z < 9 ? 16 : z < 11 ? 8 : z < 13 ? 2 : 1, edge = [];
+  for (let i = 0; i <= 4; i++) edge.push(at(i / 4, 0), at(i / 4, 1), at(0, i / 4), at(1, i / 4));
+  const X = edge.map(p => p[0]), Y = edge.map(p => p[1]), box = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)], ground = Math.hypot(at(1, 0)[0] - at(0, 0)[0], at(1, 0)[1] - at(0, 0)[1]);
+  const far = a => a.box[0] > box[2] || a.box[2] < box[0] || a.box[1] > box[3] || a.box[3] < box[1], mid = at(0.5, 0.5);
+  /** Does a border line run through this square? */
+  const cut = rings => rings.some(r => {
+    for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+      const x1 = r[j], y1 = r[j + 1], x2 = r[i], y2 = r[i + 1];
+      if ((x1 < box[0] && x2 < box[0]) || (x1 > box[2] && x2 > box[2]) || (y1 < box[1] && y2 < box[1]) || (y1 > box[3] && y2 > box[3])) continue;
+      const side = (px, py) => (x2 - x1) * (py - y1) > (y2 - y1) * (px - x1), s = side(box[0], box[1]);
+      if (side(box[2], box[1]) !== s || side(box[0], box[3]) !== s || side(box[2], box[3]) !== s) return true;
+    }
+    return false;
+  });
+  let take = [];
+  for (const a of all) {                                                            // from the whole state to the single county
+    if (!a.use.includes(use) || gone.has(a.layer) || (z < 13 && a.from > 0) || far(a)) continue;
+    const over = a.under && z > 12 && !gone.size && a.under[use];
+    if (over && within(mid, over) && !cut(over)) { take = []; continue; }            // the next ones cover everything together
+    const inside = within(mid, a.rings), whole = inside && !cut(a.rings);
+    if (!inside && !cut(a.rings)) continue;
+    if (whole) take = [];                                                            // it covers everything before it
+    take.push({ a, whole });
+  }
+  if (!take.length) throw Object.assign(new Error('no photo here'), { answer: 404 });
+  const finest = Math.min(...take.map(u => u.a.metres)), S = Math.max(256, Math.min(1024, Math.ceil(ground / finest)));
+  const pictures = await Promise.all(take.map(async ({ a }) => {
+    const r = Math.max(a.metres, ground / S), w = Math.min(2048, Math.ceil((box[2] - box[0]) / r)), h = Math.min(2048, Math.ceil((box[3] - box[1]) / r));
+    try {
+      return await fromServer('photo?l=' + a.layer + '&b=' + box.map(v => v.toFixed(2)).join(',') + '&w=' + w + '&h=' + h, signal, kept);
+    } catch (e) {
+      if (kept || e.answer !== 404) throw e;
+      gone.add(a.layer);
+    }
+  }));
+  if (pictures.includes(undefined)) {
+    for (const im of pictures) if (im) im.close();
+    return publicPhoto(use, z, x, y, signal, kept);
+  }
+  const c = new OffscreenCanvas(S, S), g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  take.forEach(({ a, whole }, k) => {
+    const im = pictures[k], px = p => [(p[0] - box[0]) / (box[2] - box[0]) * im.width, (box[3] - p[1]) / (box[3] - box[1]) * im.height];
+    for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) {
+      const u = i / cells, v = j / cells, d = 1 / cells, p0 = px(at(u, v)), p1 = px(at(u + d, v)), p2 = px(at(u, v + d));
+      const ax = p1[0] - p0[0], ay = p1[1] - p0[1], bx = p2[0] - p0[0], by = p2[1] - p0[1], det = ax * by - bx * ay, D = d * S;
+      const m = [D * by / det, -D * ay / det, -D * bx / det, D * ax / det], e = u * S - m[0] * p0[0] - m[2] * p0[1], f = v * S - m[1] * p0[0] - m[3] * p0[1];
+      g.save();
+      if (cells > 1) { g.beginPath(); g.rect(u * S - 0.5, v * S - 0.5, D + 1, D + 1); g.clip(); }
+      if (!whole) {
+        g.beginPath();
+        for (const r of a.rings) {
+          for (let q = 0; q < r.length; q += 2) { const p = px([r[q], r[q + 1]]), cx = m[0] * p[0] + m[2] * p[1] + e, cy = m[1] * p[0] + m[3] * p[1] + f; if (q) g.lineTo(cx, cy); else g.moveTo(cx, cy); }
+          g.closePath();
+        }
+        g.clip('evenodd');
+      }
+      g.setTransform(m[0], m[1], m[2], m[3], e, f);
+      g.drawImage(im, 0, 0);
+      g.restore();
+    }
+    im.close();
+  });
+  return c.transferToImageBitmap();
 }
 
 // ---------- a tile of lines from its four finer ones ----------

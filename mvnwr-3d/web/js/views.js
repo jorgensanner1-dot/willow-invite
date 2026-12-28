@@ -6,6 +6,7 @@ import { metres } from './geo.js';
 import { setLevel } from './sheet.js';
 import { photosPart } from './photos.js';
 import { myNotes, myRoutes, noteRow, routeRow, whenMineChanges } from './mine.js';
+import { LIVE, LIVE_CREDITS } from './online.js';
 import { lands, landsReady, landGroups, landEntries, closeness, sortFromHere, CREDITS, STATE } from './lands.js';
 
 export const KIND = {
@@ -304,11 +305,24 @@ export function makeViews(app) {
       build() {
         const s = app.settings;
         const choice = el('div', { class: 'choice', role: 'group', 'aria-label': 'What the ground shows' }, [
-          ['map', 'img/choice-map.webp', 'Map', 'drawn, like a wall map'], ['aerial', 'img/choice-photo.webp', 'Summer', 'photo from 2025'], ['spring', 'img/choice-spring.webp', 'Spring', 'photo from 2025, the sharpest'],
+          ['map', 'img/choice-map.webp', 'Map', 'drawn, like a wall map'], ['aerial', 'img/choice-photo.webp', 'Summer', 'photo from 2025'], ['spring', 'img/choice-spring.webp', 'Spring', 'photo from 2025, before the leaves'],
         ].filter(([k]) => k === 'map' || app.has(k)).map(([k, src, name, words]) => el('button', { type: 'button', 'aria-pressed': String(s.ground === k), onclick: async e => {
           const button = e.currentTarget;
-          if (await app.setGround(k)) for (const b of choice.children) b.setAttribute('aria-pressed', String(b === button));
+          if (await app.setGround(k)) for (const b of document.querySelectorAll('.choice button')) b.setAttribute('aria-pressed', String(b === button));
         } }, el('img', { src, alt: '', width: 400, height: 244 }), el('span', {}, name, el('small', {}, words)))));
+        const kept = el('p', { class: 'meta' });                                    // what earlier views have left on the phone
+        const measure = async () => {
+          const mb = (await app.keptBytes()) / 1e6;
+          kept.replaceChildren(...(mb < 0.5 ? [] : ['Stored from earlier views, which also show without a connection: ' + number(mb) + ' MB ', el('button', { type: 'button', class: 'plain-link', onclick: async () => { await app.forgetPieces(); measure(); } }, 'Delete')]));
+        };
+        if (IN_APP) measure();
+        const online = IN_APP ? [el('h3', {}, 'From the internet'), el('div', { class: 'choice many', role: 'group', 'aria-label': 'Maps from the internet' }, Object.entries(LIVE).map(([k, m]) => el('button', { type: 'button', 'aria-pressed': String(s.ground === k), onclick: async e => {
+          const button = e.currentTarget;
+          if (await app.setGround(k)) for (const b of document.querySelectorAll('.choice button')) b.setAttribute('aria-pressed', String(b === button));
+        } }, el('img', { src: m.img, alt: '', width: 400, height: 244 }), el('span', {}, m.name, el('small', {}, m.words))))),
+          el('label', { class: 'switch' }, el('span', {}, 'Use the internet for these maps', el('small', {}, 'the makers of a map then see your phone’s internet address and the place you look at, but not your photos, notes or routes')),
+            el('input', { type: 'checkbox', role: 'switch', checked: Boolean(s.online), onchange: async e => { await app.allowOnline(e.currentTarget.checked); app.openLayers(); } })),
+          kept, app.hasKey() ? el('ul', { class: 'rows' }, row({ path: ABOUT, name: 'Microsoft aerial photo', detail: 'your key, and how much you have loaded this month', go: () => app.openMicrosoft() })) : null] : null;
         const looks = el('div', { class: 'three', role: 'group', 'aria-label': 'Colors' }, [['auto', 'As on the phone'], ['light', 'Light'], ['dark', 'Dark']].map(([k, name]) =>
           el('button', { type: 'button', 'aria-pressed': String(s.look === k), onclick: e => {
             app.setLook(k);
@@ -329,7 +343,7 @@ export function makeViews(app) {
         range.addEventListener('pointerdown', () => { before = s.rise; });
         range.addEventListener('pointercancel', () => { range.value = before; range.oninput(); });
         words(s.rise);
-        return el('div', {}, choice, el('h3', {}, 'My own'), photosPart(), flip('notes', 'My notes'), flip('routes', 'My routes'),
+        return el('div', {}, choice, online, el('h3', {}, 'My own'), photosPart(), flip('notes', 'My notes'), flip('routes', 'My routes'),
           el('h3', {}, 'Colors'), looks, el('h3', {}, 'On the map'),
           flip('units', 'Refuge land', 'all 13 units'), flip('approved', 'Approved boundary', 'land the refuge is allowed to buy from willing owners; most of it is private'),
           flip('hunting', 'Hunting areas', el('span', { class: 'legend' }, [['--hunt-open', 'open to the public'], ['--hunt-special', 'special hunts only']].map(([color, name]) => el('span', {}, el('i', { style: 'background:var(' + color + ')' }), name)))),
@@ -357,7 +371,7 @@ export function makeViews(app) {
         section('Closings and work', notices()),
         section('Rules', el('dl', { class: 'rules' }, r.rules.map(([name, words]) => { const dt = el('dt', { tabindex: name === topic ? -1 : null }, name); if (name === topic) rule = dt; return [dt, el('dd', {}, words)]; }))),
         section('Your photos, notes and routes', ...(IN_APP ? [
-          el('p', {}, 'They stay on this phone. The app has no access to the internet, and nothing of yours goes into a cloud backup.'),
+          el('p', {}, 'They stay on this phone, and nothing of yours goes into a cloud backup. The app uses the internet only for the maps that you switch on under Layers, From the internet. Their makers then see, as every website does, the internet address of the phone and which piece of the map you look at. Microsoft also sees your key, and through it whose account it is.'),
           el('p', {}, 'For the heat map the app reads the position and the time that the camera has written into each photo and video. It changes nothing in them.'),
           el('p', {}, 'Notes and routes are deleted together with the app. So save them as a file from time to time: My map, at the bottom of the page.'),
           el('p', {}, 'The length of a route comes from the satellites. Under dense trees, beside steep slopes and between high buildings it can be a few percent too long or too short.')]
@@ -366,6 +380,7 @@ export function makeViews(app) {
         app.whole ? section('All of Minnesota', ...STATE.map(t => el('p', {}, t))) : null,
         section('Where the information comes from', lines(data.credits)),
         app.whole ? section('Outside of the refuge map, and for all parks, playgrounds and owners', lines(CREDITS)) : null,
+        IN_APP ? section('Maps from the internet', lines(LIVE_CREDITS)) : null,
         sources(r.src)),
     };
   }

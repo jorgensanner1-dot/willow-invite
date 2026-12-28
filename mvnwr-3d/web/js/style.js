@@ -90,6 +90,8 @@ export function withState() {
 }
 /** Small when a tap on several lands at once means this one: a natural area inside a state park, a park inside a national forest. */
 export const rankOfLand = k => ['nature', 'city', 'regional', 'wild', 'park', 'wilderness', 'forest'].findIndex(name => TINT[name].includes(k));
+/** A complete map from the internet has these itself. */
+export const OWN_ON_SHEET = () => new Set([...GROUP.roads, ...GROUP.names, ...GROUP.buildings, 'park-names', 'paths', 'path-names', 'trails-other', 'trail-names-other', 'land-ways-state', 'land-ways-regional', 'land-way-names', 'land-parks-names', 'land-wild-names', 'land-forests-names', 'mn-spots', 'own-names']);
 export const landTint = (C, which) => ['match', ['get', 'k'], ...Object.entries(TINT).flatMap(([name, list]) => [list, C[which][name]]), C[which].regional];
 
 
@@ -98,6 +100,7 @@ const AREAS = ['==', ['geometry-type'], 'Polygon'], EDGES = ['!', ['has', 'j']];
 
 /** `data` has the names, the river and the finest zoom level of each kind of tile; `C` is one of the two sets of colours. */
 export function makeStyle(data, C) {
+  const live = data.live || {};                                                      // maps from the internet, see online.js
   const picture = (theme, tileSize) => ({ type: 'raster', tiles: ['mv://' + theme + '/{z}/{x}/{y}'], tileSize, minzoom: 6, maxzoom: data.finest[theme] });
   // The pictures have 512 points a side. A smaller size here brings the next finer ones, and for the ground also smaller cells (see sharpen() in app.js).
   const fine = SHARP ? 171 : 384;
@@ -130,6 +133,7 @@ export function makeStyle(data, C) {
       ...(data.finest.spring ? { spring: picture('spring', fine) } : {}),
       vec: { type: 'vector', tiles: ['mv://vec/{z}/{x}/{y}'], minzoom: data.state ? 5 : 6, maxzoom: 14 },
       ...(data.state ? { land: { type: 'vector', tiles: ['mv://land/{z}/{x}/{y}'], minzoom: 5, maxzoom: 13 }, own: { type: 'vector', tiles: ['mv://own/{z}/{x}/{y}'], minzoom: 14, maxzoom: 14 } } : {}),
+      ...Object.fromEntries(Object.entries(live).map(([id, m]) => [id, { type: 'raster', tiles: ['mv://' + m.theme + '/{z}/{x}/{y}'], tileSize: m.tile[SHARP ? 0 : 1], minzoom: id === 'newest' ? 5 : 2, maxzoom: m.finest }])),
       labels: { type: 'geojson', data: data.labels },
       river: { type: 'geojson', data: data.river },
       pick: { type: 'geojson', data: empty() },
@@ -168,6 +172,7 @@ export function makeStyle(data, C) {
       vec('water', 'water', { type: 'fill', ...(data.state ? { filter: AREAS } : {}), paint: { 'fill-color': C.water, 'fill-antialias': false } }),      // above the shading: water is flat
       { id: 'aerial', type: 'raster', source: 'aerial', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 200 } },
       ...(data.finest.spring ? [{ id: 'spring', type: 'raster', source: 'spring', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 200 } }] : []),
+      ...Object.keys(live).map(id => ({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 200, ...(live[id].sheet ? { 'raster-brightness-max': C.shade ? 1 : 0.74 } : {}) } })),
       { id: 'flood', type: 'color-relief', source: 'rem', layout: { visibility: 'none' }, paint: { 'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, rgba(C.floodThin, 0), 1, rgba(C.floodThin, 0)] } },
 
       vec('water-line', 'water', { type: 'line', minzoom: 10, ...(data.state ? { filter: EDGES } : {}), paint: { 'line-color': C.waterLine, 'line-width': linear(10, 0.4, 14, 1), 'line-opacity': 0.9 } }),
@@ -308,7 +313,7 @@ export function makeStyle(data, C) {
         'text-field': ['step', ['zoom'], '', 11, ['get', 'n']], 'text-font': SANS_BOLD, 'text-size': linear(11, 12, 15, 14), 'text-anchor': 'bottom', 'text-offset': [0, -2.55], 'text-optional': true, 'text-max-width': 8 }, paint: text(C.mineText) },
       { id: 'pick-point', type: 'symbol', source: 'pick', filter: ['==', ['geometry-type'], 'Point'], layout: { 'icon-image': 'pin-here', 'icon-anchor': 'bottom', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': 1.04,
         'text-field': ['coalesce', ['get', 'n'], ''], 'text-font': SANS_BOLD, 'text-size': 14, 'text-anchor': 'bottom', 'text-offset': [0, -2.7], 'text-allow-overlap': true }, paint: text(C.pick) },
-      { id: 'me-dot', type: 'symbol', source: 'me', filter: ['==', ['geometry-type'], 'Point'], layout: { 'icon-image': 'me', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
+      { id: 'me-dot', type: 'symbol', source: 'me', filter: ['==', ['geometry-type'], 'Point'], layout: { 'icon-image': ['case', ['has', 'way'], 'me-way', 'me'], 'icon-rotate': ['coalesce', ['get', 'way'], 0], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'viewport', 'icon-allow-overlap': true, 'icon-ignore-placement': true } },
     ],
   };
 }

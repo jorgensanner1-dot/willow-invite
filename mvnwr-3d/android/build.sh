@@ -80,7 +80,8 @@ echo "5. checks"
 "$tools/zipalign" -c -P 16 4 "$out" && echo "   alignment is right"
 "$tools/apksigner" verify --min-sdk-version "$min" --verbose --print-certs "$out" 2> >(quiet) | grep -E 'v[123]? ?scheme|Number of signers|certificate (DN|SHA-256)|^Verif' | sed 's/^/   /'
 "$tools/aapt2" dump badging "$out" | grep -E "^(package|minSdkVersion|targetSdkVersion|uses-permission|application-label:|launchable)" | sed 's/^/   /'
-if "$tools/aapt2" dump permissions "$out" | grep -q 'android.permission.INTERNET'; then
-  echo "error: the app must not ask for the INTERNET permission" >&2; exit 1
-fi
+# only OnlineMaps.java may use the network, and the page is kept away from it; looked up in the finished program
+others=$("$tools/dexdump" -d "$out" | awk '/Class descriptor/ { class = $4 } /invoke-|new-instance/ && /Ljava\/net\/|Ljavax\/net\/|Ljava\/nio\/channels\/[DS]|Landroid\/net\/http\/|DownloadManager|MediaPlayer/ && class !~ /map3d\/OnlineMaps/ { print class }' | sort -u)
+if [ -n "$others" ]; then echo "error: only OnlineMaps.java may use the network, but these do too: $others" >&2; exit 1; fi
+grep -q 'setBlockNetworkLoads(true)' "$here/src/org/mvnwr/map3d/MainActivity.java" || { echo "error: the page is not kept away from the network" >&2; exit 1; }
 echo "$(du -h "$out" | cut -f1)  $out"

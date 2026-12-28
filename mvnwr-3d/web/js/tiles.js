@@ -4,6 +4,9 @@ import { addProtocol } from '../vendor/maplibre-gl.mjs';
 const BASE = new URL('../data/', import.meta.url).href;
 const waiting = new Map();
 const heatReady = [];
+let onOnline = () => {};
+/** Hears about every piece of a map from the internet: { theme, z, x, y, answer, bare }, where the answer is 200, or one of those in OnlineMaps.java, and `bare` says that the piece is empty. */
+export const hearOnline = f => { onOnline = f; };
 let worker, nextId = 1, index = null, onBytes = null, preloading = null;
 
 /** Start the worker and tell it which tile is in which pack. With `state` it also looks for the map of all Minnesota, which the Android app finds in a second package. `onTrouble` hears true when the connection fails and false when it is back, and true twice when a file does not exist any more. */
@@ -32,6 +35,8 @@ export async function startTiles(onTrouble, state = false) {
       if (onBytes) onBytes(m.bytes);
     } else if (m.type === 'trouble') {
       onTrouble(m.on, m.gone);
+    } else if (m.type === 'online') {
+      onOnline(m);
     } else if (m.type === 'heat') {
       heatReady.splice(0).forEach(f => f());
     } else if (m.type === 'heights') {

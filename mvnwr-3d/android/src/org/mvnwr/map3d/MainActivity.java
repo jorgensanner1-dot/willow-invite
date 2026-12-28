@@ -100,6 +100,7 @@ import java.util.regex.Pattern;
  *    then pause, resume and finish. /route/left lists finished routes that the page has not taken over yet,
  *    /route/read?id=… gives one of them, /shell?route=forget&id=… deletes it here, route=location opens the phone's settings for location.
  *  - fetch('/shell?buzz=1'): a short tremble, as an answer to a long press.
+ *  - fetch('/shell?online=1') or 0: the person has switched maps from the internet on or off; /online/... gives pieces of them, see OnlineMaps.java.
  *  - The address ends with #calm after the map has stopped several times: the page should start with its simplest view.
  *  - Save what matters (map position, choices) in localStorage or after the # of the address: Android may stop the page
  *    while the app is in the background. The app then loads it again, with the same part after the #.
@@ -158,6 +159,7 @@ public final class MainActivity extends Activity {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private AssetSite site;
+    private OnlineMaps online;
     private LocationGate location;
     private PhotoIndex photos;
     private Keeper keeper;
@@ -205,6 +207,7 @@ public final class MainActivity extends Activity {
         site = new AssetSite(this);
         location = new LocationGate(this);
         photos = new PhotoIndex(this);
+        online = new OnlineMaps(this);
         keeper = new Keeper(getFilesDir(), l -> ui.post(() -> handOver(l)));
         root = new FrameLayout(this);
         root.setOnApplyWindowInsetsListener((v, insets) -> onInsets(insets));
@@ -357,20 +360,15 @@ public final class MainActivity extends Activity {
         requestPermissions(Build.VERSION.SDK_INT >= 33 ? both : place, ASK_ROUTE);
     }
 
-    private static WebResourceResponse json(String text) {
-        return new WebResourceResponse("application/json", "utf-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"),
-                new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)));
-    }
-
     /** Called on WebView's own threads. */
     private WebResourceResponse data(Uri u) {
         String path = String.valueOf(u.getPath());
         try {
             switch (path) {
                 case "/photos/state":
-                    return json(photos.state().replaceFirst("\\{", "{\"asking\":" + askingForPhotos + ","));
+                    return AssetSite.json(photos.state().replaceFirst("\\{", "{\"asking\":" + askingForPhotos + ","));
                 case "/photos/points":
-                    return json(photos.points());
+                    return AssetSite.json(photos.points());
                 case "/photos/picture": {
                     byte[] b = photos.picture(Long.parseLong(u.getQueryParameter("id")), "1".equals(u.getQueryParameter("video")), Integer.parseInt(u.getQueryParameter("size")));
                     return b == null ? AssetSite.status(404, "Not Found") : new WebResourceResponse("image/jpeg", null, 200, "OK",
@@ -380,7 +378,7 @@ public final class MainActivity extends Activity {
                     String from = u.getQueryParameter("from");
                     RouteLog r = RouteService.route != null ? RouteService.route : RouteService.unfinished(this);
                     String trouble = RouteService.trouble;
-                    return json("{\"asking\":" + askingForRoute + ",\"running\":" + RouteService.running + ",\"trouble\":" + (trouble == null ? "null" : "\"" + trouble + "\"")
+                    return AssetSite.json("{\"asking\":" + askingForRoute + ",\"running\":" + RouteService.running + ",\"trouble\":" + (trouble == null ? "null" : "\"" + trouble + "\"")
                             + ",\"route\":" + (r == null ? "null" : r.json(from == null ? 0 : Integer.parseInt(from), RouteService.now())) + ",\"saver\":" + RouteService.saves(this) + "}");
                 }
                 case "/route/left": {
@@ -391,12 +389,12 @@ public final class MainActivity extends Activity {
                         String id = name.substring(0, name.length() - 4);
                         if (now == null || !now.id.equals(id)) b.append(b.length() > 1 ? "," : "").append('"').append(id).append('"');
                     }
-                    return json(b.append(']').toString());
+                    return AssetSite.json(b.append(']').toString());
                 }
                 case "/route/read": {
                     String id = String.valueOf(u.getQueryParameter("id"));
                     if (!id.matches("r[0-9]+")) return AssetSite.status(404, "Not Found");
-                    return json(RouteLog.open(new File(RouteLog.folder(getFilesDir()), id + ".csv")).json(0, RouteService.now()));
+                    return AssetSite.json(RouteLog.open(new File(RouteLog.folder(getFilesDir()), id + ".csv")).json(0, RouteService.now()));
                 }
                 default:
                     return null;
@@ -535,7 +533,7 @@ public final class MainActivity extends Activity {
         s.setGeolocationEnabled(true);
         s.setUserAgentString(s.getUserAgentString() + USER_AGENT_SUFFIX);
 
-        // Only the APK's own files. Without the INTERNET permission the network is out of reach anyway; this says it twice.
+        // Only the APK's own files. Maps from the internet are fetched by OnlineMaps.java; the page itself has no network.
         s.setBlockNetworkLoads(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
@@ -651,6 +649,8 @@ public final class MainActivity extends Activity {
                 String photo = u.getQueryParameter("photo");
                 String about = u.getQueryParameter("photos");
                 String route = u.getQueryParameter("route");
+                String internet = u.getQueryParameter("online");
+                if (internet != null) online.allow("1".equals(internet)); // at once: the page asks for the first pieces of a map right after this
                 boolean video = "1".equals(u.getQueryParameter("video"));
                 boolean buzz = u.getQueryParameter("buzz") != null;
                 ui.post(() -> {
@@ -665,6 +665,7 @@ public final class MainActivity extends Activity {
                 return AssetSite.status(204, "No Content");
             }
             WebResourceResponse mine = AssetSite.isOurs(u) ? data(u) : null;
+            if (mine == null && AssetSite.isOurs(u)) mine = online.answer(u);
             return mine != null ? mine : site.answer(request);
         }
 
